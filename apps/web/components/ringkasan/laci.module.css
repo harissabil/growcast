@@ -1,4 +1,6 @@
 .laci {
+  /* Wadah posisi untuk tabel tersembunyi (aksesibilitas) supaya tidak memanjangkan halaman. */
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);

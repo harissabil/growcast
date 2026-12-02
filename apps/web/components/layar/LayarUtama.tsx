@@ -1,14 +1,15 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanelChat } from "@/components/chat/PanelChat";
 import { LaciRincian } from "@/components/ringkasan/LaciRincian";
 import { StripRingkasan } from "@/components/ringkasan/StripRingkasan";
-import type { Lahan3DProps, Sudut, Tampilan } from "@/components/scene/Lahan3D";
+import type { Lahan3DProps, PengambilGambar, Sudut, Tampilan } from "@/components/scene/Lahan3D";
 import { type Angka, api, type BalasanChat, type SceneSpec } from "@/lib/api";
 import { luasHa, luasM2, tanggalMinggu } from "@/lib/format";
 import { daftarKomoditas, indeksPenanaman, keadaan } from "@/lib/scene";
+import { namaBerkas, unduhBlob } from "@/lib/unduh";
 import css from "./layar.module.css";
 
 const Lahan3D = dynamic<Lahan3DProps>(() => import("@/components/scene/Lahan3D"), {
@@ -107,6 +108,12 @@ export function LayarUtama({ id }: { id: string }) {
   const [sudut, setSudut] = useState<Sudut>("perspektif");
   const [terpilih, setTerpilih] = useState<string[]>([]);
   const [sorot, setSorot] = useState<string | null>(null);
+  const [pdf, setPdf] = useState<"siap" | "proses">("siap");
+  const [galatPdf, setGalatPdf] = useState<string | null>(null);
+  const pengambil = useRef<PengambilGambar | null>(null);
+  const simpanPengambil = useCallback((f: PengambilGambar | null) => {
+    pengambil.current = f;
+  }, []);
 
   useEffect(() => {
     muat(id).then(setData, (e: Error) => setGalat(e.message));
@@ -120,6 +127,21 @@ export function LayarUtama({ id }: { id: string }) {
       setData(await muatSkenario(data.lahanId, data.nama, sid));
     } catch (e) {
       setGalat((e as Error).message);
+    }
+  };
+
+  const unduhPdf = async () => {
+    if (!data?.lahanId) return;
+    setPdf("proses");
+    setGalatPdf(null);
+    try {
+      // Gagal mengambil gambar 3D tidak menggagalkan laporan: PDF dibuat tanpa bagian Gambar 3D.
+      const gambar = pengambil.current?.() ?? null;
+      unduhBlob(await api.laporan(data.skenarioId, gambar), namaBerkas(data.nama));
+    } catch (e) {
+      setGalatPdf((e as Error).message);
+    } finally {
+      setPdf("siap");
     }
   };
 
@@ -152,6 +174,21 @@ export function LayarUtama({ id }: { id: string }) {
         <span className="sekunder">
           {luasM2(spec.lahan.luas_m2)}, {luasHa(spec.lahan.luas_m2)}
         </span>
+        {data.lahanId && (
+          <div className={css.aksiBilah}>
+            {galatPdf && (
+              <p className={css.galatBilah} role="alert">
+                {galatPdf}
+              </p>
+            )}
+            <button type="button" className="tombol tombol-utama tombol-ikon" onClick={unduhPdf} disabled={pdf === "proses"}>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path d="M11 3h2v9.6l3.3-3.3 1.4 1.4L12 16.4l-5.7-5.7 1.4-1.4 3.3 3.3zM4 18h16v2H4z" fill="currentColor" />
+              </svg>
+              {pdf === "proses" ? "Menyiapkan PDF" : "Unduh PDF"}
+            </button>
+          </div>
+        )}
       </header>
 
       <main className={css.kiri}>
@@ -206,6 +243,7 @@ export function LayarUtama({ id }: { id: string }) {
               terpilih={terpilih}
               sorotKomoditas={sorot}
               onPilih={pilih}
+              onPengambil={simpanPengambil}
             />
           </div>
           {detail.length > 0 && (

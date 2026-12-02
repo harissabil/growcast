@@ -608,7 +608,7 @@ Koordinat x dan y dalam meter lokal terhadap titik asal (centroid lahan), x ke t
 | GET | /skenario/{id}/hasil | Ringkasan, arus kas, Monte Carlo |
 | GET | /skenario/bandingkan?a=&b= | Tabel selisih |
 | POST | /lahan/{id}/chat | Satu giliran chat, streaming |
-| GET | /skenario/{id}/ekspor.pdf | Laporan PDF |
+| GET, POST | /skenario/{id}/ekspor.pdf | Laporan PDF. POST menerima `gambar_3d` (data URL PNG atau JPEG dari kanvas 3D, maks 4096 px per sisi) |
 | GET | /skenario/{id}/jadwal.ics | Kalender |
 | POST | /skenario/{id}/bagikan | Buat link baca-saja |
 
@@ -633,7 +633,7 @@ Orkestrator chat meneruskan pemanggilan tool dari Gemini ke mesin simulasi, lalu
 | Database | Cloud SQL PostgreSQL 15 + PostGIS + pgvector |
 | File | Cloud Storage (foto, tekstur, PDF) |
 | AI | Gemini lewat Vertex AI: vision, function calling, output JSON. Embedding untuk basis pengetahuan |
-| PDF | Dirender di backend dari HTML |
+| PDF | Digambar di backend dengan fpdf2 (Python murni) dan font Plus Jakarta Sans (OFL). Bukan dari HTML: WeasyPrint butuh pustaka Pango/GTK di image Cloud Run, Chrome headless terlalu berat |
 | Login | Google Sign-In |
 | Hosting | Cloud Run untuk frontend dan backend |
 

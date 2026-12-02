@@ -158,8 +158,13 @@ function ModelPengelolaanTab({
     { label: "Laba harapan", isi: (m) => rupiah(m.laba) },
     { label: "Modal awal", isi: (m) => rupiah(m.modal_awal) },
     {
-      label: "Balik modal",
-      isi: (m) => (m.tersedia && m.minggu_balik_modal === null ? "belum dalam horizon" : fMinggu(m.minggu_balik_modal)),
+      // Hasil dan harga nilai tengah. Angka utama di strip memakai P50 Monte Carlo.
+      label: "Balik modal tanpa variasi",
+      isi: (m) => {
+        if (!m.tersedia) return "tidak tersedia";
+        if (!m.modal_awal) return "tanpa modal";
+        return m.minggu_balik_modal === null ? "belum dalam horizon" : fMinggu(m.minggu_balik_modal);
+      },
     },
     { label: "Rasio R/C", isi: (m) => desimal(m.rasio_rc) },
     { label: "Penerimaan", isi: (m) => rupiah(m.total_masuk) },

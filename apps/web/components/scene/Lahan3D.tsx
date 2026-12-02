@@ -7,7 +7,11 @@ import * as THREE from "three";
 import type { BedenganScene, SceneSpec } from "@/lib/api";
 import { indeksPenanaman, keadaan, keThree } from "@/lib/scene";
 import { adaTerrain, dasar, segitigaPermukaan, tinggiDi } from "@/lib/terrain";
+import { gambarKanvas } from "@/lib/unduh";
 import { DUNIA, token } from "./warna";
+
+/** Mengambil gambar scene saat ini sebagai data URL JPEG, atau null bila gagal. */
+export type PengambilGambar = () => string | null;
 
 export type Tampilan = "realistis" | "data";
 export type Sudut = "perspektif" | "dekat" | "atas";
@@ -20,6 +24,8 @@ export interface Lahan3DProps {
   terpilih: string[];
   sorotKomoditas: string | null;
   onPilih: (kode: string, tambah: boolean) => void;
+  /** Menerima fungsi pengambil gambar untuk laporan PDF (FR-901), null saat scene dilepas. */
+  onPengambil?: (f: PengambilGambar | null) => void;
 }
 
 const TINGGI_BEDENGAN = 0.25;
@@ -198,6 +204,25 @@ function Kamera({ sudut, jangkauan }: { sudut: Sudut; jangkauan: number }) {
   return null;
 }
 
+/**
+ * Render satu frame lalu baca kanvas di tugas JavaScript yang sama. Tidak bergantung pada
+ * preserveDrawingBuffer (sering kosong di Safari iOS dan memakan memori GPU di HP).
+ */
+function Pengambil({ onPengambil }: { onPengambil: (f: PengambilGambar | null) => void }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  useLayoutEffect(() => {
+    onPengambil(() => {
+      if (gl.getContext().isContextLost()) return null;
+      gl.render(scene, camera);
+      return gambarKanvas(gl.domElement);
+    });
+    return () => onPengambil(null);
+  }, [gl, scene, camera, onPengambil]);
+  return null;
+}
+
 export default function Lahan3D(props: Lahan3DProps) {
   const { spec, tampilan, sudut } = props;
   const jangkauan = useMemo(() => {
@@ -240,6 +265,7 @@ export default function Lahan3D(props: Lahan3DProps) {
       <Objek spec={spec} tampilan={tampilan} />
       <OrbitControls makeDefault enableDamping={false} enableRotate={sudut !== "atas"} />
       <Kamera sudut={sudut} jangkauan={jangkauan} />
+      {props.onPengambil && <Pengambil onPengambil={props.onPengambil} />}
     </Canvas>
   );
 }

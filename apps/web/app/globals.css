@@ -52,6 +52,12 @@ textarea {
   font-weight: var(--weight-bold);
 }
 
+.tombol-ikon {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .pilihan {
   display: flex;
   gap: var(--space-1);

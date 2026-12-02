@@ -11,10 +11,22 @@
 .bilah {
   grid-area: bilah;
   display: flex;
-  align-items: baseline;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
   background: var(--neutral-100);
+}
+
+.aksiBilah {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.galatBilah {
+  font-weight: var(--weight-bold);
 }
 
 .judul {

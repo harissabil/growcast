@@ -170,6 +170,20 @@ export interface BarisBanding {
   selisih: number | null;
 }
 
+/** Laporan PDF (FR-901). `gambar3d`: data URL PNG atau JPEG dari kanvas 3D. */
+async function laporan(skenarioId: string, gambar3d: string | null): Promise<Blob> {
+  const r = await fetch(`${BASE}/skenario/${skenarioId}/ekspor.pdf`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ gambar_3d: gambar3d }),
+  });
+  if (!r.ok) {
+    const isi = (await r.json().catch(() => null)) as { detail?: unknown } | null;
+    throw new Error(typeof isi?.detail === "string" ? isi.detail : `Laporan gagal dibuat (${r.status}).`);
+  }
+  return r.blob();
+}
+
 const kirim = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 
 export const api = {
@@ -184,6 +198,7 @@ export const api = {
   chat: (lahanId: string, body: { pesan: string; skenario_id: string; minggu: number; terpilih: string[] }) =>
     minta<BalasanChat>(`/lahan/${lahanId}/chat`, kirim(body)),
   riwayatChat: (lahanId: string) => minta<PesanChat[]>(`/lahan/${lahanId}/chat`),
+  laporan,
   rincian: (id: string) => minta<Rincian>(`/skenario/${id}/rincian`),
   bandingkan: (a: string, b: string) =>
     minta<BarisBanding[]>(`/skenario/bandingkan?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`),

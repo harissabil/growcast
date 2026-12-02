@@ -211,7 +211,7 @@ Target adalah tanggal paling lambat. Prioritas mengikuti PRD.
 
 | ID | Pekerjaan | Prioritas | Peran | Target | Pemegang | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-901 | Laporan PDF studi kelayakan | P0 | BE | 7 Des | | Belum |
+| FR-901 | Laporan PDF studi kelayakan | P0 | BE | 7 Des | Agent | Jalan |
 | FR-902 | Link berbagi baca-saja | P1 | BE + FE | 7 Des | | Belum |
 | FR-903 | Kalender .ics | P1 | BE | 7 Des | | Belum |
 | FR-904 | Teks jadwal untuk WhatsApp | P1 | BE | 7 Des | | Belum |
@@ -264,6 +264,7 @@ Kurva suhu ada di CSV. Kurva hujan tahunan dan pH diambil dari `ecocrop.json` bi
 - [ ] Gladi 2 tanpa error.
 - [ ] Gladi 3 tanpa error.
 - [ ] Data pendukung kebutuhan (Problem) siap di slide.
+- [ ] Unduh PDF dari HP asli (Safari iOS dan Chrome Android), pastikan halaman 2 berisi gambar 3D
 
 ## 8. Blocker dan risiko aktif
 
@@ -320,6 +321,22 @@ Kurva suhu ada di CSV. Kurva hujan tahunan dan pH diambil dari `ecocrop.json` bi
 ## 10. Log harian
 
 Satu entri per sync malam, terbaru di atas.
+
+### 2 Desember 2026 (agent, laporan PDF)
+
+- **Selesai:** laporan PDF studi kelayakan (FR-901), 6 halaman A4:
+  - ringkasan dan penafian;
+  - denah lahan dengan nomor komoditas, arah utara, dan skala;
+  - gambar 3D dari kanvas;
+  - kondisi lahan, alokasi, kesesuaian 25 komoditas dengan status data, jadwal tanam bertanggal, RAB;
+  - arus kas: grafik tiga model, tabel per bulan, dan perbandingan model;
+  - risiko dengan daftar asumsi, dan sumber data per komoditas.
+
+  Tombol "Unduh PDF" di layar utama mengirim gambar kanvas 3D. Gambar diperiksa dengan Pillow: hanya PNG atau JPEG, maks 4096 px per sisi. Laporan 0,6 ha dibuat dalam sekitar 1,7 detik. Diuji ujung ke ujung di Chrome: unduhan berisi gambar 3D. Perbaikan: tabel aksesibilitas Gantt memanjangkan halaman layar utama; baris "Balik modal" di tabel model diganti "Balik modal tanpa variasi", dan sewa tampil "tanpa modal".
+- **Cek anti-slop PDF:** laporan diperiksa langsung dari berkasnya: 4 ukuran huruf (8; 9,5; 12; 18 pt), hanya Plus Jakarta Sans Regular dan Bold, tanpa em dash. Pengaman: semua teks PDF lewat `tanpa_dash` (em dash jadi koma, en dash jadi tanda hubung), plus test untuk ukuran huruf, font, nama lahan ber-em dash, dan isi `data/*.csv|json`. Catatan: karakter yang tidak ada di font (misalnya emoji di nama lahan) dibuang fpdf2.
+- **Gambar 3D:** penangkapan diganti menjadi render satu frame lalu baca kanvas di tugas yang sama; `preserveDrawingBuffer` dilepas. Tangkapan kosong atau seragam tidak dikirim, dan PDF dibuat tanpa bagian Gambar 3D. Lolos di Chrome desktop dan emulasi HP 390 px. **Belum diuji di HP asli (Safari iOS, Chrome Android): wajib sebelum demo**, lihat bagian 7.
+- **Dependensi baru:** `fpdf2` (Python murni, menarik Pillow dan fontTools). Alasan: WeasyPrint butuh Pango/GTK di image Cloud Run.
+- **Belum:** foto dan vision (FR-201 sampai FR-206), database dan login, SoilGrids.
 
 ### 2 Desember 2026 (agent, balik modal tanpa patokan)
 

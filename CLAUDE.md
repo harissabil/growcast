@@ -26,6 +26,7 @@ Pemilik lahan tidur di Jawa Barat menandai batas lahannya di peta satelit, menam
 | 3D | three.js lewat `@react-three/fiber` v9 + `@react-three/drei`. Tambahkan `three` ke `transpilePackages`. Komponen Canvas client-only (`"use client"` + dynamic import tanpa SSR) |
 | Backend | Python 3.12, FastAPI, Uvicorn, Pydantic v2 |
 | Hitung | NumPy, SciPy (`linprog` metode HiGHS), Shapely, pyproj, rasterio |
+| Laporan PDF | fpdf2, font Plus Jakarta Sans di `services/api/data/font` (lisensi OFL ikut disimpan) |
 | Database | PostgreSQL 15 + PostGIS + pgvector (Cloud SQL) |
 | File | Cloud Storage |
 | AI | Gemini lewat Vertex AI (vision, function calling, output JSON terstruktur), embedding untuk basis pengetahuan |
@@ -46,6 +47,7 @@ apps/web/                 Next.js
   styles/tokens.css       satu-satunya tempat nilai warna, ukuran huruf, jarak
 services/api/             FastAPI
   app/routers/            lahan, foto, skenario, chat, ekspor
+  app/ekspor/             laporan.py (PDF studi kelayakan, fungsi murni)
   app/sim/                kesesuaian.py, tata_letak.py, optimasi.py, jadwal.py, keuangan.py, risiko.py, kejadian.py
   app/enrich/             elevasi.py, iklim.py, tanah.py
   app/ai/                 vision.py, chat.py, tools.py, pengetahuan.py

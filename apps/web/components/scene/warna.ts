@@ -22,7 +22,11 @@ export const DUNIA = {
   mulsa: "#c9cdd1",
   rumput: "#7f9a52",
   daun: "#4f8a3a",
-  daunRusak: "#8a7a3a",
+  daunRusak: "#a08a50",
   batang: "#5b4632",
-  air: "#5d7f8f",
+  air: "#4d6a72",
+  lumpur: "#4a3522",
+  tajuk: "#355f2c",
+  patok: "#8a6a45",
+  pitaBatas: "#f2b705", // pita kuning di patok batas lahan
 } as const;

@@ -1,13 +1,25 @@
 "use client";
 
-import { OrbitControls, Sky } from "@react-three/drei";
+// Scene 3D lahan (FR-701 sampai FR-707).
+// Realistis: langit fisik, tanah bertekstur mengikuti kontur, bedengan bermulsa perak,
+// tanaman per helai daun lewat InstancedMesh, pepohonan dan ladang sekitar.
+// Data: bedengan netral, komoditas disorot green-500, terpilih green-700, bermasalah diarsir.
+// Render on-demand: scene hanya berubah karena minggu, kamera, pilihan, atau skenario.
+
+import { OrbitControls } from "@react-three/drei";
 import { Canvas, type ThreeEvent, useThree } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { BedenganScene, SceneSpec } from "@/lib/api";
-import { indeksPenanaman, keadaan, keThree } from "@/lib/scene";
-import { adaTerrain, dasar, segitigaPermukaan, tinggiDi } from "@/lib/terrain";
+import { slotTanaman } from "@/lib/penempatan";
+import { type KeadaanBedengan, indeksPenanaman, keadaan, keThree } from "@/lib/scene";
+import { adaTerrain, dasar, permukaanLahan, tinggiDi } from "@/lib/terrain";
 import { gambarKanvas } from "@/lib/unduh";
+import { acak } from "./acak";
+import { AMBANG_BUAH, bentukTanaman } from "./bentuk";
+import { profilBedengan, tajuk } from "./geometri";
+import { Lingkungan } from "./Lingkungan";
+import { teksturArsir, teksturMulsa, teksturTanah } from "./tekstur";
 import { DUNIA, token } from "./warna";
 
 /** Mengambil gambar scene saat ini sebagai data URL JPEG, atau null bila gagal. */
@@ -28,179 +40,502 @@ export interface Lahan3DProps {
   onPengambil?: (f: PengambilGambar | null) => void;
 }
 
-const TINGGI_BEDENGAN = 0.25;
-const TINGGI_TANAMAN_MAKS = 0.6;
+const TINGGI_GUNDUKAN = 0.22; // Realistis
+const TINGGI_BALOK = 0.25; // Data
+const TINGGI_TANAMAN_DATA = 0.6;
+const MAKS_TANAMAN = 40_000; // batas instance tanaman Realistis (lahan 5 ha tetap ringan)
+const MAKS_BAYANGAN_TANAMAN = 20_000;
 
-function posisiBedengan(
-  b: BedenganScene,
-  t: SceneSpec["terrain"],
-  nol: number,
-): { x: number; z: number; h: number; rot: number; panjang: number } {
-  const cx = (b.x0 + b.x1) / 2;
-  const sud = (b.sudut_deg * Math.PI) / 180;
-  const x = cx * Math.cos(sud) - b.y * Math.sin(sud);
-  const y = cx * Math.sin(sud) + b.y * Math.cos(sud);
-  const [tx, tz] = keThree(x, y);
-  return { x: tx, z: tz, h: tinggiDi(t, x, y, nol), rot: sud, panjang: b.x1 - b.x0 };
+interface PosisiBedengan {
+  x: number;
+  z: number;
+  h: number; // tinggi titik tengah
+  rot: number; // putaran terhadap barat-timur
+  pitch: number; // kemiringan sepanjang bedengan, mengikuti kontur
+  panjang: number;
+  ha: number; // tinggi ujung x0
+  hb: number; // tinggi ujung x1
 }
+
+function posisiBedengan(b: BedenganScene, t: SceneSpec["terrain"], nol: number): PosisiBedengan {
+  const sud = (b.sudut_deg * Math.PI) / 180;
+  const keLokal = (xr: number): [number, number] => [xr * Math.cos(sud) - b.y * Math.sin(sud), xr * Math.sin(sud) + b.y * Math.cos(sud)];
+  const [x, y] = keLokal((b.x0 + b.x1) / 2);
+  const [xa, ya] = keLokal(b.x0);
+  const [xb, yb] = keLokal(b.x1);
+  const ha = tinggiDi(t, xa, ya, nol);
+  const hb = tinggiDi(t, xb, yb, nol);
+  const [tx, tz] = keThree(x, y);
+  return { x: tx, z: tz, h: (ha + hb) / 2, rot: sud, pitch: Math.atan2(hb - ha, b.x1 - b.x0), panjang: b.x1 - b.x0, ha, hb };
+}
+
+/** Rotasi bedengan: putar di sumbu tegak lalu miring sepanjang sumbu panjangnya. */
+function rotasiBedengan(pos: PosisiBedengan, q: THREE.Quaternion): THREE.Quaternion {
+  return q.setFromEuler(new THREE.Euler(0, pos.rot, pos.pitch, "YZX"));
+}
+
+/** Tinggi permukaan gundukan pada posisi melintang u (-0,5 sampai 0,5), sesuai profilBedengan. */
+function tinggiGundukan(u: number): number {
+  const a = Math.min(1, Math.abs(u) / 0.45);
+  return TINGGI_GUNDUKAN * (0.65 + 0.2 * (1 - a * a));
+}
+
+function bermasalah(k: KeadaanBedengan): boolean {
+  return k.status !== "aktif" || k.rusak;
+}
+
+// ------------------------------------------------------------------ tanah dan batas
 
 function Tanah({ spec, tampilan }: { spec: SceneSpec; tampilan: Tampilan }) {
   const geometri = useMemo(() => {
+    let g: THREE.BufferGeometry;
     if (adaTerrain(spec.terrain)) {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute(
-        "position",
-        new THREE.BufferAttribute(segitigaPermukaan(spec.terrain, spec.lahan.batas_lokal), 3),
-      );
-      g.computeVertexNormals();
-      return g;
+      g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.BufferAttribute(permukaanLahan(spec.terrain, spec.lahan.batas_lokal), 3));
+    } else {
+      const s = new THREE.Shape();
+      spec.lahan.batas_lokal.forEach(([x, y], i) => (i === 0 ? s.moveTo(x, y) : s.lineTo(x, y)));
+      s.closePath();
+      g = new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2);
     }
-    const s = new THREE.Shape();
-    spec.lahan.batas_lokal.forEach(([x, y], i) => (i === 0 ? s.moveTo(x, y) : s.lineTo(x, y)));
-    s.closePath();
-    return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2);
+    // UV dari koordinat dunia: tekstur tanah berulang tiap 3 m tanpa peregangan.
+    const p = g.attributes.position;
+    const uv = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) uv.set([p.getX(i) / 3, p.getZ(i) / 3], i * 2);
+    g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    return g;
   }, [spec]);
-  const warna = tampilan === "data" ? token("--neutral-100") : DUNIA.tanah;
+  const tekstur = useMemo(() => (tampilan === "realistis" ? teksturTanah() : null), [tampilan]);
   return (
     <mesh geometry={geometri} receiveShadow>
-      <meshStandardMaterial color={warna} side={THREE.DoubleSide} />
+      {tekstur ? (
+        <meshStandardMaterial map={tekstur} bumpMap={tekstur} bumpScale={1.5} roughness={0.97} side={THREE.DoubleSide} />
+      ) : (
+        <meshStandardMaterial color={token("--neutral-100")} side={THREE.DoubleSide} />
+      )}
     </mesh>
   );
 }
 
-function Bedengan({ spec, minggu, tampilan, terpilih, sorotKomoditas, onPilih }: Lahan3DProps) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const refTanaman = useRef<THREE.InstancedMesh>(null);
+/** Garis batas yang menempel kontur, ditambah patok berbendera di tiap titik (Realistis). */
+function Batas({ spec, tampilan }: { spec: SceneSpec; tampilan: Tampilan }) {
+  const realistis = tampilan === "realistis";
+  const { garis, sudut } = useMemo(() => {
+    const t = spec.terrain;
+    const titik: THREE.Vector3[] = [];
+    const b = spec.lahan.batas_lokal;
+    for (let i = 0; i < b.length; i++) {
+      const [x1, y1] = b[i];
+      const [x2, y2] = b[(i + 1) % b.length];
+      const n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 2));
+      for (let k = 0; k < n; k++) {
+        const x = x1 + ((x2 - x1) * k) / n;
+        const y = y1 + ((y2 - y1) * k) / n;
+        titik.push(new THREE.Vector3(x, tinggiDi(t, x, y) + 0.08, -y));
+      }
+    }
+    const g = new THREE.BufferGeometry().setFromPoints(titik);
+    const sud = b.map(([x, y]) => new THREE.Vector3(x, tinggiDi(t, x, y), -y));
+    return { garis: g, sudut: sud };
+  }, [spec]);
+  const warna = realistis ? DUNIA.pitaBatas : token("--neutral-900");
+  return (
+    <>
+      <lineLoop geometry={garis}>
+        <lineBasicMaterial color={warna} />
+      </lineLoop>
+      {realistis &&
+        sudut.map((p, i) => (
+          <group key={i} position={p}>
+            <mesh position={[0, 0.7, 0]} castShadow>
+              <cylinderGeometry args={[0.05, 0.06, 1.4, 6]} />
+              <meshStandardMaterial color={DUNIA.patok} roughness={0.9} />
+            </mesh>
+            <mesh position={[0.18, 1.25, 0]} castShadow>
+              <planeGeometry args={[0.35, 0.22]} />
+              <meshStandardMaterial color={DUNIA.pitaBatas} side={THREE.DoubleSide} />
+            </mesh>
+          </group>
+        ))}
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ bedengan
+
+interface DataBedengan {
+  posisi: PosisiBedengan[];
+  keadaan: KeadaanBedengan[];
+}
+
+function useDataBedengan(spec: SceneSpec, minggu: number): DataBedengan {
   const indeks = useMemo(() => indeksPenanaman(spec), [spec]);
   const posisi = useMemo(() => {
     const nol = dasar(spec.terrain);
     return spec.bedengan.map((b) => posisiBedengan(b, spec.terrain, nol));
   }, [spec]);
+  const kd = useMemo(() => spec.bedengan.map((b) => keadaan(spec, indeks, b.kode, minggu)), [spec, indeks, minggu]);
+  return { posisi, keadaan: kd };
+}
+
+const NOL = new THREE.Matrix4().makeScale(0, 0, 0);
+
+/**
+ * Bedengan. Realistis: gundukan bermulsa perak (template bedengan_mulsa) atau tanah olah (lainnya).
+ * Data: balok netral, bermasalah diarsir. Satu bedengan tampil di tepat satu mesh, mesh lain
+ * memakai skala nol untuk indeks yang sama, jadi instanceId selalu sama dengan indeks bedengan.
+ */
+function Bedengan({
+  spec,
+  data,
+  tampilan,
+  terpilih,
+  sorotKomoditas,
+  onKlik,
+}: {
+  spec: SceneSpec;
+  data: DataBedengan;
+  tampilan: Tampilan;
+  terpilih: string[];
+  sorotKomoditas: string | null;
+  onKlik: (e: ThreeEvent<MouseEvent>, bed: number) => void;
+}) {
+  const realistis = tampilan === "realistis";
+  const refA = useRef<THREE.InstancedMesh>(null); // mulsa / balok normal
+  const refB = useRef<THREE.InstancedMesh>(null); // tanah olah / balok diarsir
   const invalidate = useThree((s) => s.invalidate);
   const n = spec.bedengan.length;
+  const gundukan = useMemo(() => profilBedengan(TINGGI_GUNDUKAN), []);
+  const balok = useMemo(() => new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), []);
+  const jitter = useMemo(() => {
+    const r = acak(n + 3);
+    return Array.from({ length: n }, () => 0.9 + r() * 0.1);
+  }, [n]);
+  const mat = useMemo(() => {
+    if (realistis) {
+      const mulsa = teksturMulsa();
+      const tanah = teksturTanah();
+      return {
+        a: new THREE.MeshStandardMaterial({ map: mulsa, bumpMap: mulsa, bumpScale: 0.6, roughness: 0.5, metalness: 0.12, color: 0xb4b8b3 }),
+        b: new THREE.MeshStandardMaterial({ map: tanah, bumpMap: tanah, bumpScale: 1.2, roughness: 0.95 }),
+      };
+    }
+    return {
+      a: new THREE.MeshLambertMaterial(),
+      b: new THREE.MeshLambertMaterial({ map: teksturArsir(token("--neutral-100"), token("--neutral-500")) }),
+    };
+  }, [realistis]);
 
   useLayoutEffect(() => {
-    const mesh = ref.current;
-    const tanaman = refTanaman.current;
-    if (!mesh || !tanaman) return;
+    const a = refA.current;
+    const b = refB.current;
+    if (!a || !b) return;
     const m = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const s = new THREE.Vector3();
     const p = new THREE.Vector3();
     const c = new THREE.Color();
     const pilih = new Set(terpilih);
-    const data = tampilan === "data";
     const w = {
       netral: token("--neutral-500"),
       sorot: token("--green-500"),
       pilih: token("--green-700"),
-      kosong: token("--neutral-100"),
     };
-    spec.bedengan.forEach((b, i) => {
-      const pos = posisi[i];
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), pos.rot);
-      p.set(pos.x, pos.h + TINGGI_BEDENGAN / 2, pos.z);
-      s.set(pos.panjang, TINGGI_BEDENGAN, b.lebar);
-      mesh.setMatrixAt(i, m.compose(p, q, s));
-      const k = keadaan(spec, indeks, b.kode, minggu);
-      if (pilih.has(b.kode)) c.set(w.pilih);
-      else if (data) {
-        if (sorotKomoditas && k.komoditas === sorotKomoditas) c.set(w.sorot);
-        else if (k.status !== "aktif" || k.rusak) c.set(w.kosong);
-        else c.set(w.netral);
-      } else c.set(b.template === "bedengan_mulsa" ? DUNIA.mulsa : DUNIA.tanahBedengan);
-      mesh.setColorAt(i, c);
-
-      const tinggi = k.pertumbuhan === null ? 0.0001 : TINGGI_TANAMAN_MAKS * k.pertumbuhan;
-      const lebarTanaman = k.pertumbuhan === null ? 0.0001 : b.lebar * 0.8 * k.pertumbuhan;
-      p.set(pos.x, pos.h + TINGGI_BEDENGAN + tinggi / 2, pos.z);
-      s.set(pos.panjang * 0.95, tinggi, lebarTanaman);
-      tanaman.setMatrixAt(i, m.compose(p, q, s));
-      if (data) c.set(k.komoditas && k.komoditas === sorotKomoditas ? w.pilih : w.netral);
-      else c.set(k.rusak ? DUNIA.daunRusak : DUNIA.daun);
-      tanaman.setColorAt(i, c);
+    spec.bedengan.forEach((bd, i) => {
+      const pos = data.posisi[i];
+      const k = data.keadaan[i];
+      rotasiBedengan(pos, q);
+      p.set(pos.x, pos.h, pos.z);
+      s.set(pos.panjang, realistis ? 1 : TINGGI_BALOK, bd.lebar);
+      m.compose(p, q, s);
+      const keB = realistis ? bd.template !== "bedengan_mulsa" : bermasalah(k) && !pilih.has(bd.kode);
+      a.setMatrixAt(i, keB ? NOL : m);
+      b.setMatrixAt(i, keB ? m : NOL);
+      if (realistis) {
+        if (pilih.has(bd.kode)) c.set(w.pilih);
+        else if (k.status === "dikeluarkan" || k.status === "tidak_bisa_dipakai") c.setScalar(0.55);
+        else c.setScalar(jitter[i]);
+      } else if (pilih.has(bd.kode)) c.set(w.pilih);
+      else if (sorotKomoditas && k.komoditas === sorotKomoditas) c.set(w.sorot);
+      else c.set(w.netral);
+      a.setColorAt(i, c);
+      b.setColorAt(i, realistis ? c : c.set("#ffffff"));
     });
-    mesh.instanceMatrix.needsUpdate = true;
-    tanaman.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    if (tanaman.instanceColor) tanaman.instanceColor.needsUpdate = true;
+    for (const x of [a, b]) {
+      x.instanceMatrix.needsUpdate = true;
+      if (x.instanceColor) x.instanceColor.needsUpdate = true;
+      x.computeBoundingSphere();
+    }
     invalidate();
-  }, [spec, indeks, posisi, minggu, tampilan, terpilih, sorotKomoditas, invalidate]);
+  }, [spec, data, realistis, terpilih, sorotKomoditas, jitter, invalidate]);
 
   const klik = (e: ThreeEvent<MouseEvent>) => {
-    e.stopPropagation();
-    if (e.instanceId === undefined) return;
-    onPilih(spec.bedengan[e.instanceId].kode, e.nativeEvent.shiftKey);
+    if (e.instanceId !== undefined) onKlik(e, e.instanceId);
   };
-
+  const geo = realistis ? gundukan : balok;
   return (
     <>
-      <instancedMesh ref={ref} args={[undefined, undefined, n]} castShadow receiveShadow onClick={klik}>
-        <boxGeometry />
-        <meshStandardMaterial />
-      </instancedMesh>
-      <instancedMesh ref={refTanaman} args={[undefined, undefined, n]} castShadow onClick={klik}>
-        <boxGeometry />
-        <meshStandardMaterial />
-      </instancedMesh>
+      <instancedMesh key={`a${tampilan}${n}`} ref={refA} args={[geo, mat.a, n]} receiveShadow castShadow={!realistis} onClick={klik} />
+      <instancedMesh key={`b${tampilan}${n}`} ref={refB} args={[geo, mat.b, n]} receiveShadow onClick={klik} />
     </>
   );
 }
 
+// ------------------------------------------------------------------ tanaman
+
+/** Tanaman per helai daun, satu InstancedMesh per komoditas dan fase (tumbuh, berbuah). */
+function TanamanRealistis({
+  spec,
+  data,
+  onKlik,
+}: {
+  spec: SceneSpec;
+  data: DataBedengan;
+  onKlik: (e: ThreeEvent<MouseEvent>, bed: number) => void;
+}) {
+  const slot = useMemo(() => {
+    const indeksBed = new Map(spec.bedengan.map((b, i) => [b.kode, i]));
+    const unik = new Set<string>();
+    const pasangan: [number, string][] = [];
+    for (const p of spec.penanaman) {
+      const i = indeksBed.get(p.kode);
+      const kunci = `${i}|${p.komoditas}`;
+      if (i === undefined || unik.has(kunci)) continue;
+      unik.add(kunci);
+      pasangan.push([i, p.komoditas]);
+    }
+    return slotTanaman(spec.bedengan, pasangan, bentukTanaman, MAKS_TANAMAN);
+  }, [spec]);
+  const total = useMemo(() => [...slot.values()].reduce((a, s) => a + s.bed.length, 0), [slot]);
+  return (
+    <>
+      {[...slot.entries()].map(([kom, s]) => (
+        <KelompokTanaman key={`${spec.skenario_id}-${kom}`} komoditas={kom} slot={s} data={data} bayangan={total <= MAKS_BAYANGAN_TANAMAN} onKlik={onKlik} />
+      ))}
+    </>
+  );
+}
+
+const BAHAN_DAUN = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.55 });
+
+function KelompokTanaman({
+  komoditas,
+  slot,
+  data,
+  bayangan,
+  onKlik,
+}: {
+  komoditas: string;
+  slot: ReturnType<typeof slotTanaman> extends Map<string, infer S> ? S : never;
+  data: DataBedengan;
+  bayangan: boolean;
+  onKlik: (e: ThreeEvent<MouseEvent>, bed: number) => void;
+}) {
+  const bentuk = bentukTanaman(komoditas);
+  const geoTumbuh = useMemo(() => bentuk.tumbuh(), [bentuk]);
+  const geoBuah = useMemo(() => (bentuk.buah ? bentuk.buah() : null), [bentuk]);
+  const refT = useRef<THREE.InstancedMesh>(null);
+  const refB = useRef<THREE.InstancedMesh>(null);
+  const invalidate = useThree((s) => s.invalidate);
+  const n = slot.bed.length;
+  const variasi = useMemo(() => {
+    const r = acak(n + komoditas.length * 31);
+    return Float32Array.from({ length: n }, () => 0.86 + r() * 0.22);
+  }, [n, komoditas]);
+
+  useLayoutEffect(() => {
+    const t = refT.current;
+    const b = refB.current;
+    if (!t) return;
+    const m = new THREE.Matrix4();
+    const c = new THREE.Color();
+    const rusak = new THREE.Color(DUNIA.daunRusak);
+    for (let i = 0; i < n; i++) {
+      const bed = slot.bed[i];
+      const k = data.keadaan[bed];
+      const aktif = k.komoditas === komoditas && k.pertumbuhan !== null;
+      const g = aktif ? (k.pertumbuhan ?? 0) * (k.rusak ? 0.7 : 1) * (0.9 + (variasi[i] - 0.86) * 0.45) : 0;
+      const berbuah = geoBuah !== null && (k.pertumbuhan ?? 0) >= AMBANG_BUAH;
+      if (aktif) {
+        const [x, z] = keThree(slot.xy[i * 2], slot.xy[i * 2 + 1]);
+        m.makeRotationY(slot.putar[i]);
+        m.scale(new THREE.Vector3(g, g, g));
+        // Duduk di permukaan gundukan: tinggi ujung bedengan diinterpolasi, ditambah profil melintang.
+        const pos = data.posisi[bed];
+        const y = pos.ha + (pos.hb - pos.ha) * slot.sepanjang[i] + tinggiGundukan(slot.melintang[i]);
+        m.setPosition(x, y - 0.01, z);
+      }
+      t.setMatrixAt(i, aktif && !berbuah ? m : NOL);
+      b?.setMatrixAt(i, aktif && berbuah ? m : NOL);
+      if (k.rusak) c.copy(rusak).multiplyScalar(variasi[i]);
+      else c.setScalar(variasi[i]);
+      t.setColorAt(i, c);
+      b?.setColorAt(i, c);
+    }
+    for (const x of [t, b]) {
+      if (!x) continue;
+      x.instanceMatrix.needsUpdate = true;
+      if (x.instanceColor) x.instanceColor.needsUpdate = true;
+      x.computeBoundingSphere();
+    }
+    invalidate();
+  }, [slot, data, komoditas, n, variasi, geoBuah, invalidate]);
+
+  const klik = (e: ThreeEvent<MouseEvent>) => {
+    if (e.instanceId !== undefined) onKlik(e, slot.bed[e.instanceId]);
+  };
+  return (
+    <>
+      <instancedMesh ref={refT} args={[geoTumbuh, BAHAN_DAUN, n]} castShadow={bayangan} frustumCulled={false} onClick={klik} />
+      {geoBuah && <instancedMesh ref={refB} args={[geoBuah, BAHAN_DAUN, n]} castShadow={bayangan} frustumCulled={false} onClick={klik} />}
+    </>
+  );
+}
+
+/** Tampilan Data: satu balok tajuk per bedengan, ringan untuk perangkat lemah. */
+function TanamanData({
+  spec,
+  data,
+  sorotKomoditas,
+  onKlik,
+}: {
+  spec: SceneSpec;
+  data: DataBedengan;
+  sorotKomoditas: string | null;
+  onKlik: (e: ThreeEvent<MouseEvent>, bed: number) => void;
+}) {
+  const ref = useRef<THREE.InstancedMesh>(null);
+  const invalidate = useThree((s) => s.invalidate);
+  const n = spec.bedengan.length;
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const s = new THREE.Vector3();
+    const p = new THREE.Vector3();
+    const c = new THREE.Color();
+    const w = { netral: token("--neutral-500"), pilih: token("--green-700") };
+    spec.bedengan.forEach((b, i) => {
+      const pos = data.posisi[i];
+      const k = data.keadaan[i];
+      if (k.pertumbuhan === null) {
+        mesh.setMatrixAt(i, NOL);
+      } else {
+        const tinggi = TINGGI_TANAMAN_DATA * k.pertumbuhan;
+        rotasiBedengan(pos, q);
+        p.set(pos.x, pos.h + TINGGI_BALOK + tinggi / 2, pos.z);
+        s.set(pos.panjang * 0.95, tinggi, b.lebar * 0.8 * k.pertumbuhan);
+        mesh.setMatrixAt(i, m.compose(p, q, s));
+      }
+      mesh.setColorAt(i, c.set(k.komoditas && k.komoditas === sorotKomoditas ? w.pilih : w.netral));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    invalidate();
+  }, [spec, data, sorotKomoditas, invalidate]);
+  return (
+    <instancedMesh
+      ref={ref}
+      args={[undefined, undefined, n]}
+      onClick={(e) => e.instanceId !== undefined && onKlik(e, e.instanceId)}
+    >
+      <boxGeometry />
+      <meshLambertMaterial />
+    </instancedMesh>
+  );
+}
+
+// ------------------------------------------------------------------ objek dan zona
+
 function Objek({ spec, tampilan }: { spec: SceneSpec; tampilan: Tampilan }) {
   const data = tampilan === "data";
+  const geoTajuk = useMemo(() => tajuk(5), []);
   return (
     <>
       {spec.objek.map((o, i) => {
         const [x, z] = keThree(o.pos[0], o.pos[1]);
-        const h = o.tinggi_m ?? 5;
-        const dasarY = tinggiDi(spec.terrain, o.pos[0], o.pos[1]);
+        const h = o.tinggi_m ?? 6;
+        const y = tinggiDi(spec.terrain, o.pos[0], o.pos[1]);
         return (
-          <group key={i} position={[x, dasarY, z]}>
+          <group key={i} position={[x, y, z]}>
             <mesh position={[0, h * 0.3, 0]} castShadow>
-              <cylinderGeometry args={[0.25, 0.35, h * 0.6]} />
-              <meshStandardMaterial color={data ? token("--neutral-500") : DUNIA.batang} />
+              <cylinderGeometry args={[h * 0.04, h * 0.06, h * 0.6, 8]} />
+              <meshStandardMaterial color={data ? token("--neutral-500") : DUNIA.batang} roughness={0.95} />
             </mesh>
-            <mesh position={[0, h * 0.75, 0]} castShadow>
-              <sphereGeometry args={[h * 0.3, 12, 10]} />
-              <meshStandardMaterial color={data ? token("--neutral-500") : DUNIA.daun} />
-            </mesh>
+            {data ? (
+              <mesh position={[0, h * 0.75, 0]}>
+                <sphereGeometry args={[h * 0.3, 12, 10]} />
+                <meshLambertMaterial color={token("--neutral-500")} />
+              </mesh>
+            ) : (
+              <mesh geometry={geoTajuk} position={[0, h * 0.78, 0]} scale={h * 0.28} castShadow>
+                <meshStandardMaterial color={DUNIA.tajuk} roughness={0.85} />
+              </mesh>
+            )}
           </group>
         );
       })}
       {spec.zona.map((zn, i) => {
         if (!zn.pusat || !zn.r) return null;
         const [x, z] = keThree(zn.pusat[0], zn.pusat[1]);
+        const y = tinggiDi(spec.terrain, zn.pusat[0], zn.pusat[1]);
+        if (data) {
+          return (
+            <mesh key={`z${i}`} position={[x, y + 0.05, z]} rotation-x={-Math.PI / 2}>
+              <circleGeometry args={[zn.r, 32]} />
+              <meshLambertMaterial color={token("--neutral-100")} />
+            </mesh>
+          );
+        }
         return (
-          <mesh
-            key={`z${i}`}
-            position={[x, tinggiDi(spec.terrain, zn.pusat[0], zn.pusat[1]) + 0.05, z]}
-            rotation-x={-Math.PI / 2}
-          >
-            <circleGeometry args={[zn.r, 32]} />
-            <meshStandardMaterial color={data ? token("--neutral-100") : DUNIA.air} />
-          </mesh>
+          <group key={`z${i}`} position={[x, y, z]}>
+            <mesh position={[0, 0.03, 0]} rotation-x={-Math.PI / 2}>
+              <circleGeometry args={[zn.r + 1.2, 48]} />
+              <meshStandardMaterial color={DUNIA.lumpur} roughness={0.6} />
+            </mesh>
+            <mesh position={[0, 0.05, 0]} rotation-x={-Math.PI / 2} receiveShadow>
+              <circleGeometry args={[zn.r, 48]} />
+              <meshStandardMaterial color={DUNIA.air} roughness={0.06} metalness={0.2} />
+            </mesh>
+          </group>
         );
       })}
     </>
   );
 }
 
-function Kamera({ sudut, jangkauan }: { sudut: Sudut; jangkauan: number }) {
+// ------------------------------------------------------------------ kamera dan tangkapan
+
+function Kamera({ sudut, jangkauan, spec }: { sudut: Sudut; jangkauan: number; spec: SceneSpec }) {
   const camera = useThree((s) => s.camera);
+  const ukuran = useThree((s) => s.size);
   const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update: () => void } | null;
   const invalidate = useThree((s) => s.invalidate);
   useLayoutEffect(() => {
-    // Pindah langsung tanpa transisi kamera.
-    const r = jangkauan;
-    if (sudut === "atas") camera.position.set(0, r * 1.6, 0.001);
-    else if (sudut === "dekat") camera.position.set(r * 0.25, r * 0.2, r * 0.35);
-    else camera.position.set(r * 0.8, r * 0.7, r * 0.9);
-    camera.lookAt(0, 0, 0);
-    controls?.target.set(0, 0, 0);
+    // Pindah langsung tanpa transisi kamera. Layar tegak (HP) mundur lebih jauh.
+    const R = jangkauan;
+    const aspek = ukuran.width / Math.max(1, ukuran.height);
+    const f = aspek < 1 ? 2.1 : aspek < 1.3 ? 1.5 : 1.18;
+    const h0 = tinggiDi(spec.terrain, 0, 0);
+    const target = new THREE.Vector3(0, h0, 0.18 * R);
+    if (sudut === "atas") {
+      camera.position.set(0, h0 + 2.6 * R * f, 0.18 * R + 0.01);
+    } else if (sudut === "dekat") {
+      // Setinggi mata orang berdiri di tepi lahan, melihat ke arah bedengan.
+      const [x, y] = [-0.13 * R, 0.22 * R];
+      camera.position.set(x, tinggiDi(spec.terrain, x, y) + 3.2, -y);
+      target.set(0.04 * R, tinggiDi(spec.terrain, 0.04 * R, 0.53 * R) + 0.2, -0.53 * R);
+    } else {
+      camera.position.set(0.72 * R * f, h0 + 0.62 * R * f, 1.02 * R * f);
+    }
+    camera.lookAt(target);
+    controls?.target.copy(target);
     controls?.update();
     invalidate();
-  }, [sudut, jangkauan, camera, controls, invalidate]);
+  }, [sudut, jangkauan, spec.terrain, camera, controls, invalidate, ukuran.width, ukuran.height]);
   return null;
 }
 
@@ -223,36 +558,18 @@ function Pengambil({ onPengambil }: { onPengambil: (f: PengambilGambar | null) =
   return null;
 }
 
-export default function Lahan3D(props: Lahan3DProps) {
-  const { spec, tampilan, sudut } = props;
-  const jangkauan = useMemo(() => {
-    const xs = spec.lahan.batas_lokal.flatMap(([x, y]) => [Math.abs(x), Math.abs(y)]);
-    return Math.max(10, ...xs);
-  }, [spec]);
+function Isi(props: Lahan3DProps & { jangkauan: number }) {
+  const { spec, tampilan, sudut, minggu, terpilih, sorotKomoditas, onPilih, jangkauan } = props;
   const realistis = tampilan === "realistis";
+  const data = useDataBedengan(spec, minggu);
+  const klik = (e: ThreeEvent<MouseEvent>, bed: number) => {
+    e.stopPropagation();
+    onPilih(spec.bedengan[bed].kode, e.nativeEvent.shiftKey);
+  };
   return (
-    <Canvas
-      frameloop="demand"
-      resize={{ scroll: false, debounce: 0 }}
-      shadows={realistis}
-      camera={{ fov: 45, near: 0.1, far: jangkauan * 20 }}
-      aria-label="Simulasi 3D lahan"
-    >
+    <>
       {realistis ? (
-        <>
-          <Sky sunPosition={[jangkauan, jangkauan * 1.5, jangkauan * 0.5]} />
-          <ambientLight intensity={0.5} />
-          <directionalLight
-            position={[jangkauan, jangkauan * 1.5, jangkauan * 0.5]}
-            intensity={1.6}
-            castShadow
-            shadow-mapSize={[2048, 2048]}
-            shadow-camera-left={-jangkauan}
-            shadow-camera-right={jangkauan}
-            shadow-camera-top={jangkauan}
-            shadow-camera-bottom={-jangkauan}
-          />
-        </>
+        <Lingkungan spec={spec} jangkauan={jangkauan} />
       ) : (
         <>
           <color attach="background" args={[token("--canvas")]} />
@@ -261,11 +578,56 @@ export default function Lahan3D(props: Lahan3DProps) {
         </>
       )}
       <Tanah spec={spec} tampilan={tampilan} />
-      <Bedengan {...props} />
+      <Batas spec={spec} tampilan={tampilan} />
+      <Bedengan
+        spec={spec}
+        data={data}
+        tampilan={tampilan}
+        terpilih={terpilih}
+        sorotKomoditas={sorotKomoditas}
+        onKlik={klik}
+      />
+      {realistis ? (
+        <TanamanRealistis spec={spec} data={data} onKlik={klik} />
+      ) : (
+        <TanamanData spec={spec} data={data} sorotKomoditas={sorotKomoditas} onKlik={klik} />
+      )}
       <Objek spec={spec} tampilan={tampilan} />
-      <OrbitControls makeDefault enableDamping={false} enableRotate={sudut !== "atas"} />
-      <Kamera sudut={sudut} jangkauan={jangkauan} />
+      <OrbitControls
+        makeDefault
+        enableDamping={false}
+        enableRotate={sudut !== "atas"}
+        maxPolarAngle={Math.PI / 2.12}
+        minDistance={2}
+        maxDistance={jangkauan * 8}
+      />
+      <Kamera sudut={sudut} jangkauan={jangkauan} spec={spec} />
       {props.onPengambil && <Pengambil onPengambil={props.onPengambil} />}
+    </>
+  );
+}
+
+export default function Lahan3D(props: Lahan3DProps) {
+  const { spec, tampilan } = props;
+  const jangkauan = useMemo(() => {
+    const xs = spec.lahan.batas_lokal.flatMap(([x, y]) => [Math.abs(x), Math.abs(y)]);
+    return Math.max(10, ...xs);
+  }, [spec]);
+  const realistis = tampilan === "realistis";
+  return (
+    <Canvas
+      key={tampilan}
+      frameloop="demand"
+      resize={{ scroll: false, debounce: 0 }}
+      shadows={realistis ? "soft" : false}
+      dpr={[1, 1.75]}
+      camera={{ fov: 40, near: 0.3, far: 6000 }}
+      onCreated={({ gl }) => {
+        gl.toneMappingExposure = 0.9;
+      }}
+      aria-label="Simulasi 3D lahan"
+    >
+      <Isi {...props} jangkauan={jangkauan} />
     </Canvas>
   );
 }

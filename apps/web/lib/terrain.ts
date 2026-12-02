@@ -1,4 +1,6 @@
-// Permukaan lahan dari heightmap scene spec (FR-701). Logika murni tanpa three.js.
+// Permukaan lahan dari heightmap scene spec (FR-701). Logika murni; dari three.js hanya
+// ShapeUtils (triangulasi), tanpa scene atau renderer.
+import { ShapeUtils, Vector2 } from "three";
 import type { SceneSpec, Titik } from "./api";
 
 type Terrain = SceneSpec["terrain"];
@@ -37,37 +39,98 @@ export function diDalam(p: Titik, poli: Titik[]): boolean {
   return dalam;
 }
 
+type Titik3 = [number, number, number]; // x lokal, y lokal, tinggi
+
+function luasBertanda(p: Titik[]): number {
+  let s = 0;
+  for (let i = 0; i < p.length; i++) {
+    const [x1, y1] = p[i];
+    const [x2, y2] = p[(i + 1) % p.length];
+    s += x1 * y2 - x2 * y1;
+  }
+  return s / 2;
+}
+
+/** Sutherland-Hodgman: potong polygon `subjek` dengan segitiga cembung `klip` (berlawanan jarum jam). */
+function potongDenganSegitiga(subjek: Titik[], klip: Titik[]): Titik[] {
+  let out = subjek;
+  for (let i = 0; i < 3 && out.length; i++) {
+    const [ax, ay] = klip[i];
+    const [bx, by] = klip[(i + 1) % 3];
+    const sisi = (p: Titik) => (bx - ax) * (p[1] - ay) - (by - ay) * (p[0] - ax);
+    const masuk = out;
+    out = [];
+    for (let k = 0; k < masuk.length; k++) {
+      const p = masuk[k];
+      const q = masuk[(k + 1) % masuk.length];
+      const sp = sisi(p);
+      const sq = sisi(q);
+      if (sp >= 0) out.push(p);
+      if ((sp >= 0) !== (sq >= 0)) {
+        const t = sp / (sp - sq);
+        out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+      }
+    }
+  }
+  return out;
+}
+
+/** Tinggi di titik p pada bidang segitiga a-b-c (barisentrik). */
+function tinggiBidang(p: Titik, a: Titik3, b: Titik3, c: Titik3): number {
+  const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+  const wa = ((b[1] - c[1]) * (p[0] - c[0]) + (c[0] - b[0]) * (p[1] - c[1])) / d;
+  const wb = ((c[1] - a[1]) * (p[0] - c[0]) + (a[0] - c[0]) * (p[1] - c[1])) / d;
+  return wa * a[2] + wb * b[2] + (1 - wa - wb) * c[2];
+}
+
 /**
- * Segitiga permukaan (koordinat three.js: x, tinggi, -y) dari sel heightmap yang menyentuh
- * polygon lahan (pusat atau salah satu sudutnya di dalam), supaya bedengan tepi tidak melayang. Mengembalikan posisi datar (Float32Array, 9 angka per segitiga).
+ * Permukaan lahan dari heightmap, dipotong tepat di batas polygon (tanpa tepi bergerigi).
+ * Sel yang seluruhnya di dalam polygon dipakai utuh; sel di tepi dipotong per segitiga lalu
+ * ditriangulasi ulang. Keluaran: posisi three.js (x, tinggi, -y), 9 angka per segitiga.
  */
-export function segitigaPermukaan(t: Terrain, batas: Titik[]): Float32Array {
+export function permukaanLahan(t: Terrain, batas: Titik[]): Float32Array {
   if (!adaTerrain(t)) return new Float32Array();
   const nol = dasar(t);
+  const poli = luasBertanda(batas) < 0 ? [...batas].reverse() : batas;
   const out: number[] = [];
-  const titik = (r: number, c: number) => {
-    const x = t.x0 + c * t.grid_m;
-    const y = t.y0 - r * t.grid_m;
-    return [x, t.elevasi[r * t.lebar + c] - nol, -y];
-  };
+  const g = t.grid_m;
+  const simpul = (r: number, c: number): Titik3 => [t.x0 + c * g, t.y0 - r * g, t.elevasi[r * t.lebar + c] - nol];
+  const keluarkan = (p: Titik, z: number) => out.push(p[0], z, -p[1]);
   for (let r = 0; r < t.tinggi - 1; r++) {
     for (let c = 0; c < t.lebar - 1; c++) {
-      const xa = t.x0 + c * t.grid_m;
-      const ya = t.y0 - r * t.grid_m;
-      const g = t.grid_m;
-      const cek: Titik[] = [
-        [xa + g / 2, ya - g / 2],
-        [xa, ya],
-        [xa + g, ya],
-        [xa, ya - g],
-        [xa + g, ya - g],
-      ];
-      if (!cek.some((p) => diDalam(p, batas))) continue;
-      const a = titik(r, c);
-      const b = titik(r + 1, c);
-      const cc = titik(r, c + 1);
-      const d = titik(r + 1, c + 1);
-      out.push(...a, ...b, ...cc, ...cc, ...b, ...d);
+      const a = simpul(r, c);
+      const b = simpul(r + 1, c);
+      const cc = simpul(r, c + 1);
+      const d = simpul(r + 1, c + 1);
+      const sudut: Titik[] = [a, b, cc, d].map((v) => [v[0], v[1]]);
+      const xMin = a[0];
+      const xMaks = cc[0];
+      const yMin = b[1];
+      const yMaks = a[1];
+      const adaVerteks = poli.some(([x, y]) => x > xMin && x < xMaks && y > yMin && y < yMaks);
+      const semuaDalam = sudut.every((p) => diDalam(p, poli));
+      for (const [p, q, s] of [
+        [a, b, cc],
+        [cc, b, d],
+      ] as [Titik3, Titik3, Titik3][]) {
+        if (semuaDalam && !adaVerteks) {
+          for (const v of [p, q, s]) keluarkan([v[0], v[1]], v[2]);
+          continue;
+        }
+        // Segitiga sel berlawanan jarum jam di bidang lokal (y ke utara).
+        const tri: Titik[] = [
+          [p[0], p[1]],
+          [q[0], q[1]],
+          [s[0], s[1]],
+        ];
+        if (luasBertanda(tri) < 0) tri.reverse();
+        const potong = potongDenganSegitiga(poli, tri);
+        if (potong.length < 3 || Math.abs(luasBertanda(potong)) < 1e-6) continue;
+        const kontur = potong.map(([x, y]) => new Vector2(x, y));
+        for (const [i, j, k] of ShapeUtils.triangulateShape(kontur, [])) {
+          for (const v of [potong[i], potong[j], potong[k]]) keluarkan(v, tinggiBidang(v, p, q, s));
+        }
+      }
     }
   }
   return new Float32Array(out);

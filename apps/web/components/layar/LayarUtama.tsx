@@ -160,7 +160,7 @@ export function LayarUtama({ id }: { id: string }) {
             <b>Perhatian:</b> {data.peringatan.join(". ")}.
           </p>
         )}
-        <StripRingkasan ringkasan={data.ringkasan} kelasRisiko={data.kelasRisiko} />
+        <StripRingkasan ringkasan={data.ringkasan} kelasRisiko={data.kelasRisiko} horizon={H} />
 
         <div className={css.sceneBungkus}>
           <div className={css.kontrolScene}>

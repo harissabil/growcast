@@ -24,6 +24,14 @@ async function muatRincian(skenarioId: string, mock: boolean): Promise<Rincian> 
   return api.rincian(skenarioId);
 }
 
+/** Minggu balik modal yang kosong berarti modal belum kembali dalam horizon, bukan data hilang. */
+function nilaiBanding(nama: string, n: number | null, satuan: string): string {
+  if (n === null && (nama === "minggu_balik_modal" || nama.startsWith("balik_modal_"))) {
+    return "belum dalam horizon";
+  }
+  return nilaiSatuan(n, satuan);
+}
+
 function kasAktif(r: Rincian): number[] {
   return r.model.find((m) => m.aktif)?.kumulatif ?? [];
 }
@@ -320,8 +328,8 @@ function Bandingkan({
               {baris.map((b) => (
                 <tr key={b.nama}>
                   <th scope="row">{NAMA_ANGKA[b.nama] ?? b.nama.replaceAll("_", " ")}</th>
-                  <td className="angka">{nilaiSatuan(b.a, b.satuan)}</td>
-                  <td className="angka">{nilaiSatuan(b.b, b.satuan)}</td>
+                  <td className="angka">{nilaiBanding(b.nama, b.a, b.satuan)}</td>
+                  <td className="angka">{nilaiBanding(b.nama, b.b, b.satuan)}</td>
                   <td className="angka">{selisihSatuan(b.selisih, b.satuan)}</td>
                 </tr>
               ))}

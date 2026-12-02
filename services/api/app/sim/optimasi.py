@@ -59,13 +59,13 @@ def jumlah_siklus(k: Komoditas, p: Parameter) -> int:
 
 
 def bobot(k: Komoditas, p: Parameter) -> Bobot:
-    laba, kas_target, modal = keuangan.per_m2(k, p, p.model)
+    laba, laba_per_minggu, modal = keuangan.per_m2(k, p, p.model)
     if p.prioritas == Prioritas.laba_total:
         w, rumus = laba, "laba harapan per m² selama horizon"
     elif p.prioritas == Prioritas.cepat_balik_modal:
         w, rumus = (
-            kas_target,
-            f"arus kas kumulatif per m² sampai minggu ke-{p.minggu_balik_modal_target}",
+            laba_per_minggu,
+            "laba siklus pertama per m² dibagi lama siklus pertama (minggu tanam sampai selesai)",
         )
     else:
         p10, p50 = risiko.kuantil_per_m2(k, p, risiko.seed_dari(k.id))

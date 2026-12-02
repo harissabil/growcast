@@ -214,4 +214,3 @@ class Parameter(BaseModel):
     horizon_minggu: int = Field(default=52, ge=4, le=52)
     minggu_tanam_awal: int = Field(default=2, ge=0)
     tanggal_mulai: date = date(2026, 12, 7)
-    minggu_balik_modal_target: int = 12

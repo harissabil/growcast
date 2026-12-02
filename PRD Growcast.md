@@ -308,7 +308,7 @@ Variabel x\_c adalah luas tanam komoditas c dalam m². Solver HiGHS.
 | Prioritas user | Bobot w\_c per m² |
 | --- | --- |
 | Laba total | Laba harapan selama horizon perencanaan |
-| Cepat balik modal | Arus kas kumulatif sampai minggu ke-12 |
+| Cepat balik modal | Laba siklus pertama per m² dibagi lama siklus pertama dalam minggu (tanpa minggu patokan) |
 | Risiko rendah | Laba P50 dikurangi λ × (P50 − P10), λ = 1 |
 
 Keterangan: A luas tanam efektif, M modal user, m\_c modal awal per m², L\_c luas bedengan yang dikunci user, α porsi maksimum satu komoditas (default 0,4; risiko rendah 0,25). Hasil LP dibulatkan ke bedengan utuh dengan cara greedy, bedengan terkunci lebih dulu.
@@ -343,7 +343,7 @@ Setiap skenario dijalankan 500 kali. Pada setiap putaran, faktor tidak pasti diu
 | Harga jual | Lognormal, simpangan per kelas volatilitas | Cabai, bawang merah, tomat masuk kelas tinggi |
 | Kejadian | Peluang per bulan per jenis | Musim hujan November sampai Maret menaikkan peluang banjir dan penyakit |
 
-Keluaran: laba P10, P50, P90; peluang balik modal sebelum minggu X; kelas risiko per komoditas (rendah, sedang, tinggi). Semua sebaran awal adalah asumsi yang ditandai di laporan dan wajib dikalibrasi.
+Keluaran: laba P10, P50, P90; peluang modal kembali dalam horizon; minggu balik modal P50 dengan rentang P10 sampai P90 (contoh: "biasanya minggu ke-20, rentang ke-17 sampai ke-26; peluang 78% dalam 52 minggu"). Bila persentil belum balik modal dalam horizon, tampil "lebih dari 52 minggu". Tidak memakai minggu patokan tetap, karena komoditas yang panen pertamanya setelah patokan selalu bernilai 0%; kelas risiko per komoditas (rendah, sedang, tinggi). Semua sebaran awal adalah asumsi yang ditandai di laporan dan wajib dikalibrasi.
 
 ### 7. Kejadian dan pemulihan
 

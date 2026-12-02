@@ -1,5 +1,6 @@
 import time
 
+import numpy as np
 import pytest
 
 from app.models.sim import (
@@ -126,3 +127,41 @@ def test_kecepatan_5_ha(komoditas, lingkungan):
 
 def test_seed_dari_id():
     assert risiko.seed_dari("a") == risiko.seed_dari("a")
+
+
+def test_balik_modal_persentil_dan_horizon(inp, komoditas):
+    h = pipeline.jalankan(inp, komoditas)
+    r = h.risiko
+    H = inp.parameter.horizon_minggu
+    assert r.minggu_target == H
+    nilai = {a.nama: a.nilai for a in h.ringkasan}
+    assert nilai["balik_modal_p50"] == r.balik_p50
+    ada = [v for v in (r.balik_p10, r.balik_p50, r.balik_p90) if v is not None]
+    assert ada == sorted(ada) and all(0 <= v <= H for v in ada)
+    # Putaran yang balik modal dalam horizon konsisten dengan persentil.
+    assert r.peluang_balik_modal is not None
+    if r.peluang_balik_modal >= 0.9:
+        assert r.balik_p90 is not None
+    if r.peluang_balik_modal < 0.5:
+        assert r.balik_p50 is None
+
+
+def test_persentil_balik_tanpa_nan():
+    inf = float("inf")
+    assert risiko.persentil_balik(np.array([17.0, 18, 19, 20, 21, 22, 23, 24, inf, inf])) == (
+        17,
+        21,
+        None,
+    )
+    assert risiko.persentil_balik(np.full(10, inf)) == (None, None, None)
+
+
+def test_bobot_cepat_balik_modal_tanpa_minggu_patokan(komoditas):
+    # umbi_c panen sekitar minggu ke-17. Dengan patokan minggu ke-12 bobotnya dulu negatif.
+    from app.sim import optimasi
+
+    p = Parameter(prioritas=Prioritas.cepat_balik_modal)
+    for c in ("daun_a", "umbi_c"):
+        b = optimasi.bobot(komoditas[c], p)
+        assert b.w_per_m2 > 0, c
+        assert "per m² dibagi lama siklus" in b.rumus

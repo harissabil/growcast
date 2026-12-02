@@ -28,8 +28,11 @@ LABEL_ANGKA = {
     "laba_p10": "laba P10",
     "laba_p90": "laba P90",
     "laba_harapan": "laba harapan",
-    "minggu_balik_modal": "balik modal",
-    "peluang_balik_modal": "peluang balik modal",
+    "minggu_balik_modal": "balik modal tanpa variasi harga dan hasil",
+    "balik_modal_p50": "perkiraan balik modal",
+    "balik_modal_p10": "balik modal P10",
+    "balik_modal_p90": "balik modal P90",
+    "peluang_balik_modal": "peluang modal kembali dalam horizon",
     "modal_tambahan": "modal tambahan",
     "rasio_rc": "rasio penerimaan terhadap biaya",
 }
@@ -299,13 +302,13 @@ def kalimat_selisih(sel: list[aksi.Selisih], maks: int = 3) -> str:
             "modal_awal",
             "laba_p50",
             "panen_pertama",
-            "minggu_balik_modal",
+            "balik_modal_p50",
             "modal_tambahan",
         ):
             continue
         if s.lama == s.baru:
             continue
-        if s.nama in ("panen_pertama", "minggu_balik_modal"):
+        if s.nama in ("panen_pertama", "balik_modal_p50"):
             if s.lama is None or s.baru is None:
                 bobot = 1.0
             else:
@@ -317,7 +320,7 @@ def kalimat_selisih(sel: list[aksi.Selisih], maks: int = 3) -> str:
     bagian = []
     for _, s in calon[:maks]:
         label = LABEL_ANGKA[s.nama]
-        if s.nama in ("panen_pertama", "minggu_balik_modal"):
+        if s.nama in ("panen_pertama", "balik_modal_p50"):
             arah = "mundur" if (s.baru or 999) > (s.lama or 0) else "maju"
             bagian.append(f"{label} {arah} dari {f.minggu(s.lama)} ke {f.minggu(s.baru)}")
         else:
@@ -602,7 +605,7 @@ def t_bandingkan(args: dict[str, Any], ctx: Konteks, _: bool) -> HasilTool:
     sel = aksi.selisih(a.hasil.ringkasan, b.hasil.ringkasan)
     baris = []
     for s in sel:
-        if s.nama not in ("modal_awal", "laba_p50", "panen_pertama", "minggu_balik_modal"):
+        if s.nama not in ("modal_awal", "laba_p50", "panen_pertama", "balik_modal_p50"):
             continue
         conv = f.minggu if s.satuan == "minggu" else f.rupiah
         if s.lama == s.baru:
@@ -620,7 +623,7 @@ SINONIM_ANGKA = [
     (r"p10", "laba_p10"),
     (r"p90", "laba_p90"),
     (r"peluang", "peluang_balik_modal"),
-    (r"balik modal", "minggu_balik_modal"),
+    (r"balik modal|modal\w* (?:saya )?kembali|kapan.*kembali", "balik_modal_p50"),
     (r"modal tambahan|tambahan modal", "modal_tambahan"),
     (r"modal", "modal_awal"),
     (r"panen", "panen_pertama"),
@@ -650,6 +653,15 @@ def t_jelaskan(args: dict[str, Any], ctx: Konteks, _: bool) -> HasilTool:
     else:
         nilai = "tidak tersedia" if a.nilai is None else f.angka(a.nilai, 2)
     teks = f"{LABEL_ANGKA.get(a.nama, a.nama).capitalize()} {nilai}. Cara hitung: {a.rumus}."
+    if a.nama == "balik_modal_p50":
+        p10, p90, peluang = (
+            peta[k].nilai if k in peta else None
+            for k in ("balik_modal_p10", "balik_modal_p90", "peluang_balik_modal")
+        )
+        teks += (
+            f" Rentang P10 sampai P90: {f.minggu(p10)} sampai {f.minggu(p90)}."
+            f" Peluang modal kembali dalam horizon: {f.persen(peluang)}."
+        )
     if a.sumber:
         teks += f" Sumber: {'; '.join(a.sumber)}."
     if a.asumsi:

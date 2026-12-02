@@ -1,4 +1,4 @@
-# 30 perintah uji chatbot: tool dan argumen yang diharapkan (CLAUDE.md, target >= 90% benar).
+# Perintah uji chatbot: tool dan argumen yang diharapkan (CLAUDE.md, target >= 90% benar).
 # `args` dicek sebagai subset. `tanya: true` berarti model harus bertanya balik, bukan memanggil tool.
 # Dipakai untuk model aturan (selalu) dan Gemini (bila GROWCAST_GEMINI_MODEL diisi).
 
@@ -88,3 +88,9 @@
   tool: cari_pengetahuan
 - pesan: batalkan perubahan terakhir
   tool: batalkan_perubahan
+- pesan: kapan modal saya kembali?
+  tool: jelaskan_angka
+- pesan: berapa peluang balik modal
+  tool: jelaskan_angka
+- pesan: berapa modal awalnya
+  tool: jelaskan_angka

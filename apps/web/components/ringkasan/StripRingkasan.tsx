@@ -1,14 +1,19 @@
 import type { Angka } from "@/lib/api";
 import { minggu, rupiah } from "@/lib/format";
+import { labelBalikModal, nilai } from "@/lib/ringkasan";
 import css from "./ringkasan.module.css";
 
-function nilai(daftar: Angka[], nama: string): number | null {
-  return daftar.find((a) => a.nama === nama)?.nilai ?? null;
-}
-
-export function StripRingkasan({ ringkasan, kelasRisiko }: { ringkasan: Angka[]; kelasRisiko: string }) {
+export function StripRingkasan({
+  ringkasan,
+  kelasRisiko,
+  horizon,
+}: {
+  ringkasan: Angka[];
+  kelasRisiko: string;
+  horizon: number;
+}) {
   const panen = nilai(ringkasan, "panen_pertama");
-  const balik = nilai(ringkasan, "minggu_balik_modal");
+  const balik = nilai(ringkasan, "balik_modal_p50");
   const item = [
     { label: "Modal awal", isi: rupiah(nilai(ringkasan, "modal_awal")) },
     { label: "Panen pertama", isi: minggu(panen) },
@@ -16,7 +21,10 @@ export function StripRingkasan({ ringkasan, kelasRisiko }: { ringkasan: Angka[];
       label: `Laba P50 (P10 ${rupiah(nilai(ringkasan, "laba_p10"))} sampai P90 ${rupiah(nilai(ringkasan, "laba_p90"))})`,
       isi: rupiah(nilai(ringkasan, "laba_p50")),
     },
-    { label: "Balik modal", isi: balik === null ? "belum dalam horizon" : minggu(balik) },
+    {
+      label: labelBalikModal(ringkasan, horizon),
+      isi: balik === null ? `belum dalam ${horizon} minggu` : minggu(balik),
+    },
     { label: "Risiko", isi: kelasRisiko },
   ];
   return (

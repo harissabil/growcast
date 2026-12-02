@@ -20,14 +20,14 @@ def _cocok(kasus: dict[str, Any], hasil: list[PanggilanTool] | str) -> bool:
 
 
 def test_jumlah_kasus():
-    assert len(KASUS) == 30
+    assert len(KASUS) >= 30
 
 
 def test_model_aturan_minimal_90_persen():
     salah = [
         k["pesan"] for k in KASUS if not _cocok(k, aturan.tafsir(k["pesan"], k.get("minggu", 0)))
     ]
-    assert len(salah) <= 3, f"gagal: {salah}"
+    assert len(salah) <= len(KASUS) // 10, f"gagal: {salah}"
 
 
 @pytest.mark.skipif(not gemini.dikonfigurasi(), reason="Gemini belum dikonfigurasi")

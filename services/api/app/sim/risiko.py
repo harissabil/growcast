@@ -58,8 +58,12 @@ class Risiko(BaseModel):
     laba_p10: float | None
     laba_p50: float | None
     laba_p90: float | None
-    peluang_balik_modal: float | None
-    minggu_target: int
+    peluang_balik_modal: float | None  # porsi putaran yang balik modal dalam horizon
+    minggu_target: int  # = horizon
+    # Minggu balik modal per persentil putaran. None: belum balik modal dalam horizon.
+    balik_p10: int | None = None
+    balik_p50: int | None = None
+    balik_p90: int | None = None
     peluang_rugi: float | None
     kelas_risiko: str
     kelas_per_komoditas: dict[str, str]
@@ -76,6 +80,14 @@ def minggu_balik(kum: np.ndarray) -> np.ndarray:
     pertama = pulih.argmax(axis=1).astype(float)
     tidak_pernah_rugi = (minimum >= 0) & (kum[:, -1] >= 0)
     return np.where(tidak_pernah_rugi, 0.0, np.where(ada & (minimum < 0), pertama, np.inf))
+
+
+def persentil_balik(mb: np.ndarray) -> tuple[int | None, int | None, int | None]:
+    """P10, P50, P90 minggu balik modal. Nilai sampel asli (tanpa interpolasi) supaya putaran
+    yang tidak balik modal (inf) tidak menghasilkan NaN. inf menjadi None."""
+    q = np.percentile(mb, [10, 50, 90], method="inverted_cdf")
+    a, b, c = (None if not np.isfinite(v) else int(v) for v in q)
+    return a, b, c
 
 
 def _bulan_minggu(mulai: date, H: int) -> np.ndarray:
@@ -121,7 +133,7 @@ def simulasi(
     seed = seed_dari(skenario_id)
     rng = np.random.default_rng(seed)
     H = p.horizon_minggu
-    target = min(p.minggu_balik_modal_target, H)
+    target = H
     n = PUTARAN
 
     def kosong(alasan: str) -> Risiko:
@@ -145,6 +157,9 @@ def simulasi(
             laba_p90=laba,
             peluang_balik_modal=1.0,
             minggu_target=target,
+            balik_p10=0,
+            balik_p50=0,
+            balik_p90=0,
             peluang_rugi=0.0,
             kelas_risiko="rendah",
             kelas_per_komoditas={},
@@ -188,6 +203,8 @@ def simulasi(
     kum = np.cumsum(masuk - keluar, axis=1)
     laba = kum[:, -1]
     p10, p50, p90 = (float(v) for v in np.percentile(laba, [10, 50, 90]))
+    mb = minggu_balik(kum)
+    b10, b50, b90 = persentil_balik(mb)
 
     # Kelas risiko per komoditas dari laba komoditas itu saja.
     biaya_kom = np.zeros(len(kom_ids))
@@ -213,8 +230,11 @@ def simulasi(
         laba_p10=round(p10, 2),
         laba_p50=round(p50, 2),
         laba_p90=round(p90, 2),
-        peluang_balik_modal=round(float(np.mean(minggu_balik(kum) <= target)), 4),
+        peluang_balik_modal=round(float(np.mean(mb <= target)), 4),
         minggu_target=target,
+        balik_p10=b10,
+        balik_p50=b50,
+        balik_p90=b90,
         peluang_rugi=round(float(np.mean(laba < 0)), 4),
         kelas_risiko=_kelas(p10, p50),
         kelas_per_komoditas=kelas_kom,

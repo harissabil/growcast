@@ -115,9 +115,23 @@ def ringkasan(
             nama="peluang_balik_modal",
             nilai=r.peluang_balik_modal,
             satuan="porsi",
-            rumus=f"porsi putaran Monte Carlo yang balik modal sebelum minggu ke-{r.minggu_target}",
+            rumus=f"porsi putaran Monte Carlo yang balik modal dalam horizon {r.minggu_target} minggu",
             sumber=[sb, sh],
             asumsi=True,
+        ),
+        *(
+            Angka(
+                nama=f"balik_modal_{nama}",
+                nilai=nilai,
+                satuan="minggu",
+                rumus=(
+                    f"persentil {nama[1:]} minggu balik modal dari {r.putaran} putaran Monte Carlo; "
+                    f"kosong bila pada persentil ini modal belum kembali dalam {r.minggu_target} minggu"
+                ),
+                sumber=[sb, sh],
+                asumsi=True,
+            )
+            for nama, nilai in (("p50", r.balik_p50), ("p10", r.balik_p10), ("p90", r.balik_p90))
         ),
         Angka(
             nama="modal_tambahan",

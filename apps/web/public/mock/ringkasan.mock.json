@@ -22,9 +22,9 @@
   },
   {
    "nama": "laba_p50",
-   "nilai": 54415788.96,
+   "nilai": 55578620.88,
    "satuan": "Rp",
-   "rumus": "median laba horizon dari 500 putaran Monte Carlo (seed 5728486013173079935)",
+   "rumus": "median laba horizon dari 500 putaran Monte Carlo (seed 9896248212185578616)",
    "sumber": [
     "tabel komoditas (BPS SOUH 2018 Jawa Barat) atau isian user",
     "tabel komoditas (BPS Harga Produsen Perdesaan Jawa Barat) atau isian user"
@@ -33,7 +33,7 @@
   },
   {
    "nama": "laba_p10",
-   "nilai": 29025200.37,
+   "nilai": 27029099.35,
    "satuan": "Rp",
    "rumus": "persentil 10 laba Monte Carlo",
    "sumber": [
@@ -44,7 +44,7 @@
   },
   {
    "nama": "laba_p90",
-   "nilai": 84857036.35,
+   "nilai": 84036001.7,
    "satuan": "Rp",
    "rumus": "persentil 90 laba Monte Carlo",
    "sumber": [
@@ -77,9 +77,42 @@
   },
   {
    "nama": "peluang_balik_modal",
-   "nilai": 0.0,
+   "nilai": 1.0,
    "satuan": "porsi",
-   "rumus": "porsi putaran Monte Carlo yang balik modal sebelum minggu ke-12",
+   "rumus": "porsi putaran Monte Carlo yang balik modal dalam horizon 52 minggu",
+   "sumber": [
+    "tabel komoditas (BPS SOUH 2018 Jawa Barat) atau isian user",
+    "tabel komoditas (BPS Harga Produsen Perdesaan Jawa Barat) atau isian user"
+   ],
+   "asumsi": true
+  },
+  {
+   "nama": "balik_modal_p50",
+   "nilai": 17.0,
+   "satuan": "minggu",
+   "rumus": "persentil 50 minggu balik modal dari 500 putaran Monte Carlo; kosong bila pada persentil ini modal belum kembali dalam 52 minggu",
+   "sumber": [
+    "tabel komoditas (BPS SOUH 2018 Jawa Barat) atau isian user",
+    "tabel komoditas (BPS Harga Produsen Perdesaan Jawa Barat) atau isian user"
+   ],
+   "asumsi": true
+  },
+  {
+   "nama": "balik_modal_p10",
+   "nilai": 17.0,
+   "satuan": "minggu",
+   "rumus": "persentil 10 minggu balik modal dari 500 putaran Monte Carlo; kosong bila pada persentil ini modal belum kembali dalam 52 minggu",
+   "sumber": [
+    "tabel komoditas (BPS SOUH 2018 Jawa Barat) atau isian user",
+    "tabel komoditas (BPS Harga Produsen Perdesaan Jawa Barat) atau isian user"
+   ],
+   "asumsi": true
+  },
+  {
+   "nama": "balik_modal_p90",
+   "nilai": 33.0,
+   "satuan": "minggu",
+   "rumus": "persentil 90 minggu balik modal dari 500 putaran Monte Carlo; kosong bila pada persentil ini modal belum kembali dalam 52 minggu",
    "sumber": [
     "tabel komoditas (BPS SOUH 2018 Jawa Barat) atau isian user",
     "tabel komoditas (BPS Harga Produsen Perdesaan Jawa Barat) atau isian user"

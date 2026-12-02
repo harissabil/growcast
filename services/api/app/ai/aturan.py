@@ -117,9 +117,15 @@ def tafsir(pesan: str, minggu_lihat: int) -> list[PanggilanTool] | str:
             PanggilanTool(nama="optimasi_ulang", args={"pertahankan_kunci": "tanpa kunci" not in t})
         ]
 
-    for kata, pilihan in (("tanam ulang", "tanam_ulang"), ("ganti cepat", "ganti_cepat"),
-                          ("ganti komoditas cepat", "ganti_cepat"), ("bera", "bera"), ("istirahat", "bera")):  # fmt: skip
-        if kata in t and not re.search(r"\bganti\b.*\bdengan\b", t):
+    # Pertanyaan "kapan modal saya kembali?" dijawab dari Monte Carlo, bukan diubah jadi perintah.
+    if re.search(r"kapan.*(?:kembali|balik)|peluang", t) and re.search(r"modal|balik", t):
+        return [PanggilanTool(nama="jelaskan_angka", args={"nama": t})]
+
+    # Batas kata: "berapa" tidak boleh terbaca sebagai "bera".
+    for kata, pilihan in ((r"\btanam ulang\b", "tanam_ulang"), (r"\bganti cepat\b", "ganti_cepat"),
+                          (r"\bganti komoditas cepat\b", "ganti_cepat"), (r"\bbera\b", "bera"),
+                          (r"\bistirahat", "bera")):  # fmt: skip
+        if re.search(kata, t) and not re.search(r"\bganti\b.*\bdengan\b", t):
             return [PanggilanTool(nama="pilih_pemulihan", args={"pilihan": pilihan})]
 
     jenis = next((v for k, v in _KEJADIAN.items() if re.search(k, t)), None)
@@ -203,7 +209,7 @@ def tafsir(pesan: str, minggu_lihat: int) -> list[PanggilanTool] | str:
     if mk:
         return [PanggilanTool(nama="kesesuaian_komoditas", args={"komoditas": mk.group(1).strip()})]
 
-    if re.search(r"kenapa|jelaskan|dari mana|bagaimana (cara )?hitung|apa itu", t):
+    if re.search(r"kenapa|jelaskan|dari mana|bagaimana (cara )?hitung|apa itu|^berapa", t):
         if re.search(r"laba|modal|panen|balik|peluang|p10|p50|p90|rasio|untung", t):
             return [PanggilanTool(nama="jelaskan_angka", args={"nama": t})]
         return [PanggilanTool(nama="cari_pengetahuan", args={"pertanyaan": pesan})]

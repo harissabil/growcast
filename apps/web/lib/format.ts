@@ -82,8 +82,11 @@ export const NAMA_ANGKA: Record<string, string> = {
   laba_p10: "Laba P10",
   laba_p90: "Laba P90",
   laba_harapan: "Laba harapan",
-  minggu_balik_modal: "Balik modal",
-  peluang_balik_modal: "Peluang balik modal",
+  minggu_balik_modal: "Balik modal tanpa variasi",
+  balik_modal_p50: "Balik modal P50",
+  balik_modal_p10: "Balik modal P10",
+  balik_modal_p90: "Balik modal P90",
+  peluang_balik_modal: "Peluang balik modal dalam horizon",
   modal_tambahan: "Modal tambahan",
   rasio_rc: "Rasio R/C",
 };

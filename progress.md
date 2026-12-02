@@ -314,10 +314,17 @@ Kurva suhu ada di CSV. Kurva hujan tahunan dan pH diambil dari `ecocrop.json` bi
 | 2 Des | Biaya dan harga SOUH 2018 disesuaikan dengan indeks BPS 2018=100: IB untuk biaya, IT untuk harga, keduanya wajib bersumber | Harga di SOUH juga tahun 2018; menyesuaikan biaya saja akan menekan laba |
 | 2 Des | Kurva hujan ECOCROP adalah curah hujan tahunan, dibandingkan dengan jumlah normal 12 bulan lahan (faktor `hujan_tahunan`) | Satuan ECOCROP per tahun, bukan per bulan |
 | 2 Des | Volatilitas harga tinggi untuk cabai merah, cabai rawit, bawang merah, tomat (dari PRD); lainnya sedang sampai kolom volatilitas diisi | Sheet belum punya kolom volatilitas |
+| 2 Des | Balik modal tanpa minggu patokan: peluang dalam horizon + minggu P10, P50, P90 | Pemilik lahan bertanya "kapan modal kembali", dan patokan tetap membuat komoditas panen lambat selalu 0% |
+| 2 Des | Bobot cepat balik modal = laba siklus pertama per m² per minggu siklus | Alasan sama, tanpa minggu patokan |
 
 ## 10. Log harian
 
 Satu entri per sync malam, terbaru di atas.
+
+### 2 Desember 2026 (agent, balik modal tanpa patokan)
+
+- **Selesai:** peluang balik modal tidak lagi memakai minggu ke-12. Monte Carlo sekarang mengeluarkan peluang modal kembali dalam horizon dan minggu balik modal P10, P50, P90. Strip ringkasan menampilkan P50 sebagai angka utama dengan peluang dan rentang di labelnya. Chatbot menjawab "kapan modal saya kembali?" dan "berapa peluang balik modal" lewat `jelaskan_angka` dengan rentang dan peluang. Bug parser: "berapa" terbaca sebagai pilihan "bera", sudah diperbaiki dengan batas kata. 33 perintah uji chat, semua benar.
+- **Keputusan:** bobot prioritas `cepat_balik_modal` diganti dari kas kumulatif per m² di minggu ke-12 menjadi laba siklus pertama per m² dibagi lama siklus (minggu). Parameter `minggu_balik_modal_target` dihapus. Bobot 8 komoditas sekarang positif semua (Rp142 sampai Rp661 per m² per minggu); kubis dan kentang tidak lagi otomatis kalah.
 
 ### 2 Desember 2026 (agent, laci rincian)
 

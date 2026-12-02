@@ -246,9 +246,11 @@ def hitung(
 
 
 def per_m2(k: Komoditas, p: Parameter, model: ModelPengelolaan) -> tuple[float, float, float]:
-    """(laba horizon, kas kumulatif minggu target, modal awal) untuk 1 m² komoditas k.
+    """(laba horizon, laba siklus pertama per minggu, modal awal) untuk 1 m² komoditas k.
 
     Dipakai sebagai bobot dan koefisien modal di optimasi. Siklus diulang selama horizon.
+    Laba per minggu = laba siklus pertama / lama siklus pertama (tanam sampai selesai, minggu).
+    Tanpa minggu patokan, supaya komoditas yang panen lambat tidak otomatis bernilai nol.
     """
     from app.sim.jadwal import satu_siklus
 
@@ -266,7 +268,11 @@ def per_m2(k: Komoditas, p: Parameter, model: ModelPengelolaan) -> tuple[float, 
         return 0.0, 0.0, 0.0
     km = komponen(daftar, {k.id: k}, p)
     masuk, keluar = arus_kas_mingguan(km, model, p)
-    kum = np.cumsum(masuk - keluar)
-    target = min(p.minggu_balik_modal_target, p.horizon_minggu)
+    laba = float((masuk - keluar).sum())
+    pertama = daftar[0]
+    km1 = komponen([pertama], {k.id: k}, p)
+    m1, k1 = arus_kas_mingguan(km1, model, p)
+    lama = pertama.selesai - pertama.tanam + 1
+    per_minggu = float((m1 - k1).sum()) / lama
     modal = km.biaya[0] if model == ModelPengelolaan.kelola_sendiri else km.saprodi[0]
-    return float(kum[-1]), float(kum[target]), modal
+    return laba, per_minggu, modal

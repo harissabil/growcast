@@ -112,7 +112,7 @@ Urutan: kesesuaian, tata letak, optimasi, jadwal, keuangan, risiko, kejadian. Se
 - **Optimasi**: `max Σ w_c x_c` dengan batasan luas, modal, porsi maks per komoditas (0,4; risiko rendah 0,25), dan luas terkunci sebagai batas bawah. Bobot sesuai prioritas user (PRD bagian Logika). Bulatkan ke bedengan utuh secara greedy, bedengan terkunci dulu.
 - **Jadwal**: siklus = umur panen + 7 hari. Dua gelombang selang 1 minggu. Kapasitas dicek per minggu terhadap status bedengan. Komoditas panen berulang memakai jendela panen.
 - **Keuangan**: arus kas mingguan untuk `kelola_sendiri`, `bagi_hasil` (porsi pemilik default 0,5), `sewa` (harga sewa dari user). Harga dan biaya bisa ditimpa user per skenario.
-- **Risiko**: 500 putaran. Hasil panen segitiga (0,6; 1,0; 1,2), harga lognormal per kelas volatilitas, kejadian per bulan (musim hujan November sampai Maret lebih tinggi). Keluaran P10, P50, P90 laba, peluang balik modal sebelum minggu X. Tandai semua sebaran sebagai asumsi di keluaran.
+- **Risiko**: 500 putaran. Hasil panen segitiga (0,6; 1,0; 1,2), harga lognormal per kelas volatilitas, kejadian per bulan (musim hujan November sampai Maret lebih tinggi). Keluaran P10, P50, P90 laba; peluang balik modal dalam horizon; minggu balik modal P10, P50, P90 (putaran yang belum balik modal dalam horizon dihitung tak hingga, persentil tanpa interpolasi). Tidak ada minggu patokan tetap. Tandai semua sebaran sebagai asumsi di keluaran.
 - **Kejadian**: hitung kerugian, tawarkan tanam ulang, ganti komoditas panen ≤ 35 hari, atau bera. Hitung dampak tiap pilihan sebelum dipilih.
 
 Target waktu: simulasi ulang < 3 detik, Monte Carlo < 5 detik untuk lahan 5 ha. Vektorisasi dengan NumPy, jangan loop Python per tanaman.

@@ -1,0 +1,90 @@
+# 30 perintah uji chatbot: tool dan argumen yang diharapkan (CLAUDE.md, target >= 90% benar).
+# `args` dicek sebagai subset. `tanya: true` berarti model harus bertanya balik, bukan memanggil tool.
+# Dipakai untuk model aturan (selalu) dan Gemini (bila GROWCAST_GEMINI_MODEL diisi).
+
+- pesan: modal saya cuma 20 juta
+  tool: ubah_parameter
+  args: {modal: 20000000}
+- pesan: Modal saya Rp15.000.000
+  tool: ubah_parameter
+  args: {modal: 15000000}
+- pesan: modalnya jadi 1,5 juta saja
+  tool: ubah_parameter
+  args: {modal: 1500000}
+- pesan: ganti selada di baris 3 sampai 5 dengan cabai
+  tool: ganti_komoditas
+  args: {komoditas: cabai, komoditas_sekarang: selada, baris_dari: 3, baris_sampai: 5}
+- pesan: ganti kubis di baris 3-5 dengan cabai
+  tool: ganti_komoditas
+  args: {komoditas: cabai, baris_dari: 3, baris_sampai: 5}
+- pesan: ganti bedengan terpilih dengan tomat
+  tool: ganti_komoditas
+  args: {komoditas: tomat, terpilih: true}
+- pesan: ubah B07-2 jadi kentang
+  tool: ganti_komoditas
+  args: {komoditas: kentang, kode: [B07-2]}
+- pesan: lahan kebanjiran minggu 6 di baris 1 sampai 4 rusak 70%
+  tool: suntik_kejadian
+  args: {jenis: banjir, minggu: 6, kerusakan_pct: 70, baris_dari: 1, baris_sampai: 4}
+- pesan: lahan kebanjiran minggu 6 di baris 1 sampai 4
+  tanya: true
+- pesan: banjir di baris 2 rusak 50 persen
+  tanya: true
+- pesan: ada hama minggu ini di bedengan terpilih, rusak 30%
+  tool: suntik_kejadian
+  args: {jenis: hama, kerusakan_pct: 30, terpilih: true}
+  minggu: 9
+- pesan: kekeringan minggu ke-12 baris 5 sampai 8 gagal total
+  tool: suntik_kejadian
+  args: {jenis: kekeringan, minggu: 12, kerusakan_pct: 100, baris_dari: 5, baris_sampai: 8}
+- pesan: harga cabai anjlok 40% minggu 20
+  tool: suntik_kejadian
+  args: {jenis: harga_anjlok, minggu: 20, kerusakan_pct: 40, komoditas: cabai}
+- pesan: pilih tanam ulang
+  tool: pilih_pemulihan
+  args: {pilihan: tanam_ulang}
+- pesan: istirahatkan saja bedengannya
+  tool: pilih_pemulihan
+  args: {pilihan: bera}
+- pesan: Ganti komoditas cepat
+  tool: pilih_pemulihan
+  args: {pilihan: ganti_cepat}
+- pesan: tandai baris 2 tidak bisa dipakai minggu 5 sampai 8
+  tool: atur_status_bedengan
+  args: {status: tidak_bisa_dipakai, dari: 5, sampai: 8, baris_dari: 2}
+- pesan: keluarkan bedengan B03-1 dari tanam
+  tool: atur_status_bedengan
+  args: {status: dikeluarkan, kode: [B03-1]}
+- pesan: harga tomat jadi 6000
+  tool: ubah_parameter
+  args: {harga_jual: [{komoditas: tomat, harga_kg: 6000}]}
+- pesan: kalau bagi hasil 60% gimana
+  tool: ubah_parameter
+  args: {model: bagi_hasil, porsi_pemilik: 0.6}
+- pesan: sewakan saja 12 juta per ha per tahun
+  tool: ubah_parameter
+  args: {model: sewa, harga_sewa_ha_tahun: 12000000}
+- pesan: prioritasnya cepat balik modal
+  tool: ubah_parameter
+  args: {prioritas: cepat_balik_modal}
+- pesan: optimasi ulang
+  tool: optimasi_ulang
+  args: {pertahankan_kunci: true}
+- pesan: bandingkan dengan skenario awal
+  tool: bandingkan_skenario
+  args: {skenario_a: awal}
+- pesan: kenapa laba P50 segini?
+  tool: jelaskan_angka
+- pesan: modal awal itu dari mana hitungannya
+  tool: jelaskan_angka
+- pesan: cocok tidak cabai di lahan saya?
+  tool: kesesuaian_komoditas
+  args: {komoditas: cabai}
+- pesan: minggu ini saya harus ngapain?
+  tool: jadwal_minggu
+  args: {minggu: 4}
+  minggu: 4
+- pesan: bagaimana cara mengatasi hama ulat di kubis?
+  tool: cari_pengetahuan
+- pesan: batalkan perubahan terakhir
+  tool: batalkan_perubahan

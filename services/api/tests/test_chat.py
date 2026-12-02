@@ -1,0 +1,185 @@
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from app import store
+from app.ai import aturan, chat, gemini
+from app.ai.model import KeluaranModel, Konten, PanggilanTool
+
+KASUS = yaml.safe_load((Path(__file__).parent / "chat_cases.yaml").read_text(encoding="utf-8"))
+
+
+def _cocok(kasus: dict[str, Any], hasil: list[PanggilanTool] | str) -> bool:
+    if kasus.get("tanya"):
+        return isinstance(hasil, str)
+    if isinstance(hasil, str) or len(hasil) != 1 or hasil[0].nama != kasus["tool"]:
+        return False
+    return all(hasil[0].args.get(k) == v for k, v in (kasus.get("args") or {}).items())
+
+
+def test_jumlah_kasus():
+    assert len(KASUS) == 30
+
+
+def test_model_aturan_minimal_90_persen():
+    salah = [
+        k["pesan"] for k in KASUS if not _cocok(k, aturan.tafsir(k["pesan"], k.get("minggu", 0)))
+    ]
+    assert len(salah) <= 3, f"gagal: {salah}"
+
+
+@pytest.mark.skipif(not gemini.dikonfigurasi(), reason="Gemini belum dikonfigurasi")
+def test_model_gemini_minimal_90_persen():  # pragma: no cover - butuh kredensial
+    m = gemini.ModelGemini()
+    benar = 0
+    for k in KASUS:
+        k_ = Konten(peran="user", teks=f"[Pesan] {k['pesan']}", minggu=k.get("minggu", 0))
+        out = m.giliran(
+            chat.SISTEM, [k_], __import__("app.ai.tools", fromlist=["DEFINISI"]).DEFINISI
+        )
+        benar += _cocok(k, out.panggilan if out.panggilan else (out.teks or ""))
+    assert benar >= 27
+
+
+# ---------------------------------------------------------------- alur demo lewat orkestrator
+
+
+@pytest.fixture
+def lahan(client, batas_lonlat, lingkungan):
+    chat.PERCAKAPAN.clear()
+    lh = client.post("/lahan", json={"nama": "Uji chat", "batas": batas_lonlat}).json()
+    sk = client.post(
+        f"/lahan/{lh['id']}/skenario",
+        json={"parameter": {"modal": 150_000_000}, "lingkungan": lingkungan.model_dump()},
+    ).json()
+    return lh["id"], sk["id"]
+
+
+def kirim(client, lahan_id, sid, pesan, **kw):
+    r = client.post(f"/lahan/{lahan_id}/chat", json={"pesan": pesan, "skenario_id": sid, **kw})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_alur_demo_chat(client, lahan):
+    lid, sid = lahan
+    # Chat 1: modal kecil mengubah banyak bedengan -> konfirmasi dulu, skenario aktif belum berubah
+    b = kirim(client, lid, sid, "modal saya cuma 5 juta")
+    assert b["konfirmasi"] and b["skenario_id"] == sid
+    assert "Terapkan" in b["balasan"] and b["saran"] == ["Ya, terapkan", "Batal"]
+    assert client.get(f"/lahan/{lid}").json()["skenario_aktif"] == sid  # belum diterapkan
+    b = kirim(client, lid, sid, "ya")
+    assert b["skenario_id"] != sid and b["balasan"].startswith("Sudah diterapkan")
+    assert "Rp" in b["balasan"]
+    s1 = b["skenario_id"]
+    assert client.get(f"/lahan/{lid}").json()["skenario_aktif"] == s1
+
+    # Chat 2: ganti ke komoditas yang tidak cocok -> peringatan kesesuaian, lalu dipaksa
+    scene = client.get(f"/skenario/{s1}/scene").json()
+    baris3 = [x["kode"] for x in scene["bedengan"] if x["kode"].startswith("B03")]
+    b = kirim(client, lid, s1, "ganti bedengan di baris 3 dengan buah b")
+    assert b["konfirmasi"] and "di bawah 0,4" in b["balasan"]
+    assert set(b["sorot"]) == set(baris3)
+    b = kirim(client, lid, s1, "ya")
+    s2 = b["skenario_id"]
+    assert s2 != s1
+    scene2 = client.get(f"/skenario/{s2}/scene").json()
+    assert {p["komoditas"] for p in scene2["penanaman"] if p["kode"] in baris3} == {"buah_b"}
+
+    # Chat 3: banjir tanpa tingkat kerusakan -> ditanya dulu
+    b = kirim(client, lid, s2, "lahan kebanjiran minggu 6 di baris 1 sampai 4")
+    assert "parah" in b["balasan"] and b["tool"] == [] and b["skenario_id"] == s2
+    b = kirim(client, lid, s2, "banjir minggu 6 di baris 1 sampai 4 rusak 70%")
+    assert "kerugian Rp" in b["balasan"] and "Tanam ulang" in b["saran"]
+    s3 = b["skenario_id"]
+    assert b["sorot"]
+    b = kirim(client, lid, s3, "Tanam ulang")
+    assert b["tool"] == ["pilih_pemulihan"]
+    s4 = b["skenario_id"]
+
+    # Bandingkan, jelaskan angka, budidaya tanpa sumber, batalkan
+    b = kirim(client, lid, s4, "bandingkan dengan skenario awal")
+    assert "menjadi" in b["balasan"]
+    b = kirim(client, lid, s4, "kenapa laba P50 segini?")
+    assert "Monte Carlo" in b["balasan"] and "asumsi" in b["balasan"]
+    b = kirim(client, lid, s4, "kenapa daun saya berlubang?")
+    assert "penyuluh" in b["balasan"]
+    b = kirim(client, lid, s4, "batalkan perubahan terakhir")
+    assert b["skenario_id"] == s3
+
+    riwayat = client.get(f"/lahan/{lid}/chat").json()
+    assert len(riwayat) >= 20 and riwayat[0]["peran"] == "user"
+
+
+def test_tolak_konfirmasi(client, lahan):
+    lid, sid = lahan
+    b = kirim(client, lid, sid, "modal saya cuma 5 juta")
+    assert b["konfirmasi"]
+    b = kirim(client, lid, sid, "batal")
+    assert b["skenario_id"] == sid and "dibatalkan" in b["balasan"]
+
+
+def test_komoditas_tanpa_data_ditolak(client, lahan):
+    lid, sid = lahan
+    b = kirim(client, lid, sid, "ganti baris 2 dengan kosong d")
+    assert "belum bisa dipilih" in b["balasan"] and b["skenario_id"] == sid
+
+
+def test_skenario_lahan_lain_ditolak(client, lahan, batas_lonlat):
+    lid, sid = lahan
+    lain = client.post("/lahan", json={"nama": "Lain", "batas": batas_lonlat}).json()
+    r = client.post(f"/lahan/{lain['id']}/chat", json={"pesan": "halo", "skenario_id": sid})
+    assert r.status_code == 422
+
+
+class ModelPalsu:
+    """Meniru model yang memanggil tool lalu menjelaskan hasilnya."""
+
+    nama = "gemini"
+
+    def __init__(self) -> None:
+        self.dilihat: list[list[Konten]] = []
+
+    def giliran(
+        self, sistem: str, konten: list[Konten], tools: list[dict[str, Any]]
+    ) -> KeluaranModel:
+        self.dilihat.append(list(konten))
+        if konten[-1].peran == "tool":
+            return KeluaranModel(teks=f"Penjelasan: {konten[-1].teks}")
+        return KeluaranModel(
+            panggilan=[PanggilanTool(nama="jelaskan_angka", args={"nama": "modal_awal"})]
+        )
+
+
+def test_loop_tool_dengan_model(lahan):
+    lid, sid = lahan
+    m = ModelPalsu()
+    b = chat.giliran(lid, chat.Masuk(pesan="modal awal dari mana?", skenario_id=sid), model=m)
+    assert b.balasan.startswith("Penjelasan: Modal awal Rp")
+    assert b.tool == ["jelaskan_angka"] and b.model == "gemini"
+    # konteks lahan dan skenario ikut dikirim ke model
+    assert "[Konteks]" in (m.dilihat[0][-1].teks or "") and "Skenario aktif" in (
+        m.dilihat[0][-1].teks or ""
+    )
+
+
+class ModelRusak:
+    nama = "gemini"
+
+    def giliran(self, *a: Any) -> KeluaranModel:
+        raise RuntimeError("jaringan putus")
+
+
+def test_model_gagal_jatuh_ke_aturan(lahan):
+    lid, sid = lahan
+    b = chat.giliran(lid, chat.Masuk(pesan="minggu ini saya harus ngapain?", skenario_id=sid, minggu=3),
+                     model=ModelRusak())  # fmt: skip
+    assert b.model == "aturan" and b.tool == ["jadwal_minggu"] and "Minggu ke-3" in b.balasan
+
+
+def test_tanpa_konfigurasi_pakai_aturan(monkeypatch):
+    monkeypatch.delenv("GROWCAST_GEMINI_MODEL", raising=False)
+    assert chat.pilih_model(chat.Percakapan()).nama == "aturan"
+    assert store.komoditas  # store tetap bisa dipakai

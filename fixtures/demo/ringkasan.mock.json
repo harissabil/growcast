@@ -1,0 +1,113 @@
+{
+ "ringkasan": [
+  {
+   "nama": "modal_awal",
+   "nilai": 17169569.0,
+   "satuan": "Rp",
+   "rumus": "defisit kas kumulatif terdalam selama horizon (biaya keluar sebelum panen masuk)",
+   "sumber": [
+    "tabel komoditas (BPS SOUH 2018 Jawa Barat) atau isian user"
+   ],
+   "asumsi": false
+  },
+  {
+   "nama": "panen_pertama",
+   "nilai": 6.0,
+   "satuan": "minggu",
+   "rumus": "minggu tanam + ceil(umur panen / 7), paling awal di antara penanaman",
+   "sumber": [
+    "tabel komoditas: umur panen"
+   ],
+   "asumsi": false
+  },
+  {
+   "nama": "laba_p50",
+   "nilai": 54415788.96,
+   "satuan": "Rp",
+   "rumus": "median laba horizon dari 500 putaran Monte Carlo (seed 5728486013173079935)",
+   "sumber": [
+    "tabel komoditas (BPS SOUH 2018 Jawa Barat) atau isian user",
+    "tabel komoditas (BPS Harga Produsen Perdesaan Jawa Barat) atau isian user"
+   ],
+   "asumsi": true
+  },
+  {
+   "nama": "laba_p10",
+   "nilai": 29025200.37,
+   "satuan": "Rp",
+   "rumus": "persentil 10 laba Monte Carlo",
+   "sumber": [
+    "tabel komoditas (BPS SOUH 2018 Jawa Barat) atau isian user",
+    "tabel komoditas (BPS Harga Produsen Perdesaan Jawa Barat) atau isian user"
+   ],
+   "asumsi": true
+  },
+  {
+   "nama": "laba_p90",
+   "nilai": 84857036.35,
+   "satuan": "Rp",
+   "rumus": "persentil 90 laba Monte Carlo",
+   "sumber": [
+    "tabel komoditas (BPS SOUH 2018 Jawa Barat) atau isian user",
+    "tabel komoditas (BPS Harga Produsen Perdesaan Jawa Barat) atau isian user"
+   ],
+   "asumsi": true
+  },
+  {
+   "nama": "laba_harapan",
+   "nilai": 75921947.5,
+   "satuan": "Rp",
+   "rumus": "jumlah (penjualan - biaya) seluruh minggu, hasil dan harga pada nilai tengah",
+   "sumber": [
+    "tabel komoditas (BPS SOUH 2018 Jawa Barat) atau isian user",
+    "tabel komoditas (BPS Harga Produsen Perdesaan Jawa Barat) atau isian user"
+   ],
+   "asumsi": false
+  },
+  {
+   "nama": "minggu_balik_modal",
+   "nilai": 17.0,
+   "satuan": "minggu",
+   "rumus": "minggu pertama kas kumulatif kembali >= 0 setelah titik terendahnya",
+   "sumber": [
+    "tabel komoditas (BPS SOUH 2018 Jawa Barat) atau isian user",
+    "tabel komoditas (BPS Harga Produsen Perdesaan Jawa Barat) atau isian user"
+   ],
+   "asumsi": false
+  },
+  {
+   "nama": "peluang_balik_modal",
+   "nilai": 0.0,
+   "satuan": "porsi",
+   "rumus": "porsi putaran Monte Carlo yang balik modal sebelum minggu ke-12",
+   "sumber": [
+    "tabel komoditas (BPS SOUH 2018 Jawa Barat) atau isian user",
+    "tabel komoditas (BPS Harga Produsen Perdesaan Jawa Barat) atau isian user"
+   ],
+   "asumsi": true
+  },
+  {
+   "nama": "modal_tambahan",
+   "nilai": 0.0,
+   "satuan": "Rp",
+   "rumus": "modal untuk alokasi tanpa batas modal - modal user, 0 bila semua bedengan tertanam (koefisien: biaya siklus pertama per m²)",
+   "sumber": [
+    "tabel komoditas (BPS SOUH 2018 Jawa Barat) atau isian user"
+   ],
+   "asumsi": false
+  },
+  {
+   "nama": "rasio_rc",
+   "nilai": 1.881,
+   "satuan": "rasio",
+   "rumus": "total penerimaan / total biaya",
+   "sumber": [
+    "tabel komoditas (BPS SOUH 2018 Jawa Barat) atau isian user",
+    "tabel komoditas (BPS Harga Produsen Perdesaan Jawa Barat) atau isian user"
+   ],
+   "asumsi": false
+  }
+ ],
+ "kelas_risiko": "sedang",
+ "peringatan": []
+}

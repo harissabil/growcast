@@ -1,0 +1,122 @@
+"use client";
+
+// Panel chat (FR-601, FR-603, FR-604, FR-608). Semua angka di balasan berasal dari mesin simulasi.
+
+import { useEffect, useRef, useState } from "react";
+import { api, type BalasanChat } from "@/lib/api";
+import css from "./chat.module.css";
+
+interface Pesan {
+  peran: "user" | "asisten";
+  isi: string;
+}
+
+const SARAN_AWAL = ["Modal saya 20 juta", "Minggu ini saya harus ngapain?", "Kenapa laba P50 segini?"];
+
+export function PanelChat({
+  lahanId,
+  skenarioId,
+  minggu,
+  terpilih,
+  onBalasan,
+}: {
+  lahanId: string;
+  skenarioId: string;
+  minggu: number;
+  terpilih: string[];
+  onBalasan: (b: BalasanChat) => void;
+}) {
+  const [pesan, setPesan] = useState<Pesan[]>([]);
+  const [saran, setSaran] = useState<string[]>(SARAN_AWAL);
+  const [teks, setTeks] = useState("");
+  const [proses, setProses] = useState(false);
+  const [galat, setGalat] = useState<string | null>(null);
+  const bawah = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    api.riwayatChat(lahanId).then(
+      (r) => setPesan(r.map((m) => ({ peran: m.peran, isi: m.isi }))),
+      () => setGalat("Riwayat chat belum bisa dimuat."),
+    );
+  }, [lahanId]);
+
+  useEffect(() => {
+    bawah.current?.scrollIntoView({ block: "end" });
+  }, [pesan]);
+
+  const kirim = async (isi: string) => {
+    const t = isi.trim();
+    if (!t || proses) return;
+    setGalat(null);
+    setProses(true);
+    setPesan((p) => [...p, { peran: "user", isi: t }]);
+    setTeks("");
+    try {
+      const b = await api.chat(lahanId, { pesan: t, skenario_id: skenarioId, minggu, terpilih });
+      setPesan((p) => [...p, { peran: "asisten", isi: b.balasan }]);
+      setSaran(b.saran);
+      onBalasan(b);
+    } catch (e) {
+      setGalat((e as Error).message);
+    } finally {
+      setProses(false);
+    }
+  };
+
+  return (
+    <section className={css.panel} aria-label="Chat">
+      <h2 className={css.judul}>Chat</h2>
+      {galat && (
+        <p className={css.galat} role="alert">
+          {galat}
+        </p>
+      )}
+      <div className={css.riwayat} aria-live="polite">
+        {pesan.length === 0 && (
+          <p className={css.asisten}>
+            Tanyakan rencana tanam lahan ini, atau minta saya mengubah modal, komoditas, atau memasukkan
+            kejadian seperti banjir.
+          </p>
+        )}
+        {pesan.map((m, i) => (
+          <p key={i} className={m.peran === "user" ? css.user : css.asisten}>
+            {m.isi}
+          </p>
+        ))}
+        {proses && <p className={css.asisten}>Menghitung</p>}
+        <div ref={bawah} />
+      </div>
+      <div className={css.saran} role="group" aria-label="Saran perintah">
+        {saran.map((s) => (
+          <button key={s} type="button" className="tombol" disabled={proses} onClick={() => kirim(s)}>
+            {s}
+          </button>
+        ))}
+      </div>
+      <form
+        className={css.form}
+        onSubmit={(e) => {
+          e.preventDefault();
+          void kirim(teks);
+        }}
+      >
+        <label htmlFor="pesan-chat" className={css.tersembunyi}>
+          Pesan
+        </label>
+        <input
+          id="pesan-chat"
+          value={teks}
+          maxLength={1000}
+          onChange={(e) => setTeks(e.target.value)}
+          placeholder="Tulis pesan"
+          autoComplete="off"
+        />
+        <button type="submit" className="tombol tombol-utama" disabled={proses || !teks.trim()} aria-label="Kirim">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M3 20 21 12 3 4v6l12 2-12 2z" fill="currentColor" />
+          </svg>
+        </button>
+      </form>
+    </section>
+  );
+}

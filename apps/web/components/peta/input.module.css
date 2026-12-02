@@ -1,0 +1,72 @@
+.layar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  height: 100dvh;
+}
+
+.peta {
+  padding: var(--space-3);
+  min-height: 0;
+  background: var(--neutral-100);
+}
+
+.koordinat textarea {
+  min-height: 240px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--canvas);
+  resize: vertical;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  overflow: auto;
+}
+
+.judul {
+  font-size: var(--size-3);
+  line-height: var(--lh-3);
+  font-weight: var(--weight-bold);
+}
+
+.galat {
+  font-weight: var(--weight-bold);
+}
+
+.label {
+  font-size: var(--size-1);
+  line-height: var(--lh-1);
+}
+
+.luas {
+  display: flex;
+  gap: var(--space-5);
+}
+
+.luas dt {
+  font-size: var(--size-1);
+  line-height: var(--lh-1);
+  color: var(--neutral-500);
+}
+
+.luas dd {
+  font-size: var(--size-3);
+  line-height: var(--lh-3);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (width < 900px) {
+  .layar {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .peta {
+    height: 70dvh;
+  }
+}

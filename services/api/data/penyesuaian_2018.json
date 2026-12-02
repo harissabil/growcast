@@ -1,0 +1,18 @@
+{
+  "keterangan": "Penyesuaian biaya dan harga komoditas bersumber BPS SOUH 2018 ke tahun terbaru. Indeks BPS memakai tahun dasar 2018=100, jadi faktor = nilai indeks / 100. Isi nilai dari tabel resmi BPS lalu cantumkan periode dan tautannya. Biarkan null bila belum ada; komoditas tetap bisa dipilih dengan peringatan.",
+  "berlaku_bila_sumber_memuat": "BPS SOUH 2018",
+  "biaya": {
+    "indeks": "Indeks Harga yang Dibayar Petani (IB) subsektor hortikultura, 2018=100",
+    "nilai": null,
+    "periode": null,
+    "wilayah": null,
+    "sumber": null
+  },
+  "harga": {
+    "indeks": "Indeks Harga yang Diterima Petani (IT) subsektor hortikultura, 2018=100",
+    "nilai": null,
+    "periode": null,
+    "wilayah": null,
+    "sumber": null
+  }
+}

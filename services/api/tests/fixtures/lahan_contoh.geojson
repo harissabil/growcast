@@ -1,0 +1,20 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {"nama": "Lahan contoh uji", "catatan": "Polygon uji sekitar 0,6 ha di Jawa Barat. Bukan lahan demo."},
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [107.00000, -6.76000],
+          [107.00072, -6.76004],
+          [107.00068, -6.76066],
+          [107.00030, -6.76078],
+          [106.99996, -6.76060],
+          [107.00000, -6.76000]
+        ]]
+      }
+    }
+  ]
+}

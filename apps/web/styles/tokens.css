@@ -1,0 +1,20 @@
+/* Satu-satunya sumber nilai warna, ukuran huruf, dan jarak. Lihat CLAUDE.md. */
+:root {
+  --font: "Plus Jakarta Sans", system-ui, sans-serif;
+  --size-1: 14px; --lh-1: 20px;
+  --size-2: 16px; --lh-2: 24px;
+  --size-3: 20px; --lh-3: 28px;
+  --size-4: 28px; --lh-4: 34px;
+  --neutral-900: #1C211E;
+  --neutral-500: #6A716C;
+  --neutral-100: #EEEFEA;
+  --green-700: #2F6B3A;
+  --green-500: #6E9F6A;
+  --green-100: #E2EDDF;
+  --canvas: #FFFFFF;
+  --radius: 6px;
+  --space-1: 4px; --space-2: 8px; --space-3: 16px; --space-4: 24px; --space-5: 32px; --space-6: 48px;
+  --weight-regular: 400;
+  --weight-bold: 700;
+}
+* { transition: none !important; animation: none !important; }

@@ -1,0 +1,163 @@
+.laci {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+.laci > :global(.pilihan) {
+  flex-wrap: wrap;
+}
+
+.isi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.isi > * {
+  flex-shrink: 0;
+}
+
+.galat {
+  font-weight: var(--weight-bold);
+}
+
+.grafik {
+  width: 100%;
+}
+
+.grafik svg {
+  display: block;
+}
+
+.gulirTabel {
+  overflow-x: auto;
+}
+
+.gulirTabel th[scope="row"] {
+  font-weight: var(--weight-regular);
+}
+
+.daftar {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.angkaBaris {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.angkaBaris dt {
+  font-size: var(--size-1);
+  line-height: var(--lh-1);
+  color: var(--neutral-500);
+}
+
+.angkaBaris dd {
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* SVG */
+.teks,
+.teksSekunder,
+.teksAktif {
+  font-size: var(--size-1);
+  fill: var(--neutral-900);
+}
+
+.teksSekunder {
+  fill: var(--neutral-500);
+}
+
+.teksAktif {
+  font-weight: var(--weight-bold);
+  fill: var(--green-700);
+}
+
+.sumbu {
+  stroke: var(--neutral-500);
+  stroke-width: 1;
+}
+
+.garisAktif,
+.garisBanding {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.garisAktif {
+  stroke: var(--green-700);
+}
+
+.garisBanding {
+  stroke: var(--neutral-500);
+}
+
+.tumbuh {
+  fill: var(--green-500);
+  background: var(--green-500);
+}
+
+.panen {
+  fill: var(--green-700);
+  background: var(--green-700);
+}
+
+.olah {
+  fill: var(--green-100);
+  background: var(--green-100);
+}
+
+.rusak {
+  fill: url("#arsir-gantt");
+}
+
+.contohRusak {
+  background: repeating-linear-gradient(45deg, var(--neutral-500) 0 1px, var(--green-100) 1px 5px);
+}
+
+.arsir {
+  stroke: var(--neutral-500);
+  stroke-width: 2;
+}
+
+.penanda {
+  stroke: var(--neutral-900);
+  stroke-width: 1;
+}
+
+.legenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--size-1);
+  line-height: var(--lh-1);
+}
+
+.contoh {
+  display: inline-block;
+  width: 16px;
+  height: 12px;
+  margin-left: var(--space-2);
+}
+
+.contoh:first-child {
+  margin-left: 0;
+}
+
+.tersembunyi {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

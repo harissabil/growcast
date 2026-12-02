@@ -1,0 +1,3 @@
+#!/bin/sh
+# Aktifkan sekali per clone: git config core.hooksPath .githooks
+python infra/cek_rahasia.py || python3 infra/cek_rahasia.py

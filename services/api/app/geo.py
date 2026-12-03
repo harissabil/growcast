@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 from pyproj import Transformer
-from shapely.geometry import Polygon
+from shapely.geometry import Point, Polygon
 
 from app.models.sim import Titik
 
@@ -53,3 +53,19 @@ def validasi(batas_lonlat: list[Titik]) -> list[str]:
     if luas > LUAS_MAKS_M2:
         return ["Luas lahan lebih dari 5 ha."]
     return []
+
+
+def titik_ke_lokal(asal: Titik, lon: float, lat: float) -> Titik:
+    """Konversi satu koordinat (lon, lat) ke meter lokal terhadap asal (lon, lat)."""
+    t = Transformer.from_crs(
+        "EPSG:4326",
+        f"+proj=aeqd +lat_0={asal[1]} +lon_0={asal[0]} +datum=WGS84 +units=m",
+        always_xy=True,
+    )
+    x, y = t.transform(lon, lat)
+    return (round(float(x), 3), round(float(y), 3))
+
+
+def jarak_ke_lahan_m(batas_lokal: list[Titik], titik: Titik) -> float:
+    """Jarak dari titik lokal (meter) ke poligon lahan (0 jika di dalam)."""
+    return round(float(Polygon(batas_lokal).distance(Point(titik))), 2)

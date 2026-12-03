@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanelChat } from "@/components/chat/PanelChat";
 import { LaciRincian } from "@/components/ringkasan/LaciRincian";
@@ -14,11 +15,11 @@ import css from "./layar.module.css";
 
 const Lahan3D = dynamic<Lahan3DProps>(() => import("@/components/scene/Lahan3D"), {
   ssr: false,
-  loading: () => <p className={css.memuat}>Memuat simulasi 3D</p>,
+  loading: () => <p className={css.memuat}>Memuat simulasi 3D...</p>,
 });
 
 interface Data {
-  lahanId: string | null; // null untuk lahan contoh (mock offline)
+  lahanId: string | null;
   skenarioId: string;
   nama: string;
   spec: SceneSpec;
@@ -32,7 +33,7 @@ function perangkatLemah(): boolean {
   return window.innerWidth < 600 || (navigator.hardwareConcurrency ?? 8) < 4;
 }
 
-async function muatContoh(): Promise<Data> {
+async function muatContohOffline(): Promise<Data> {
   const [spec, r] = await Promise.all([
     fetch("/mock/scene.mock.json").then((x) => x.json() as Promise<SceneSpec>),
     fetch("/mock/ringkasan.mock.json").then(
@@ -42,7 +43,7 @@ async function muatContoh(): Promise<Data> {
   return {
     lahanId: null,
     skenarioId: spec.skenario_id,
-    nama: "Lahan contoh",
+    nama: "Lahan contoh (offline)",
     spec,
     ringkasan: r.ringkasan,
     kelasRisiko: r.kelas_risiko,
@@ -64,7 +65,17 @@ async function muatSkenario(lahanId: string, nama: string, sid: string): Promise
 }
 
 async function muat(id: string): Promise<Data> {
-  if (id === "contoh") return muatContoh();
+  if (id === "contoh") {
+    try {
+      const demo = await api.buatDemo();
+      if (demo.skenario_aktif) {
+        return await muatSkenario(demo.id, demo.nama, demo.skenario_aktif);
+      }
+    } catch {
+      // Jatuh kembali ke mock statis bila backend offline.
+    }
+    return muatContohOffline();
+  }
   const lahan = await api.lahan(id);
   let sid = lahan.skenario_aktif;
   if (!sid) sid = (await api.daftarSkenario(id)).at(-1)?.id ?? null;
@@ -108,6 +119,8 @@ export function LayarUtama({ id }: { id: string }) {
   const [sudut, setSudut] = useState<Sudut>("perspektif");
   const [terpilih, setTerpilih] = useState<string[]>([]);
   const [sorot, setSorot] = useState<string | null>(null);
+  const [bukaRincian, setBukaRincian] = useState(false);
+  const [chatTerbuka, setChatTerbuka] = useState(true);
   const [pdf, setPdf] = useState<"siap" | "proses">("siap");
   const [galatPdf, setGalatPdf] = useState<string | null>(null);
   const pengambil = useRef<PengambilGambar | null>(null);
@@ -135,7 +148,6 @@ export function LayarUtama({ id }: { id: string }) {
     setPdf("proses");
     setGalatPdf(null);
     try {
-      // Gagal mengambil gambar 3D tidak menggagalkan laporan: PDF dibuat tanpa bagian Gambar 3D.
       const gambar = pengambil.current?.() ?? null;
       unduhBlob(await api.laporan(data.skenarioId, gambar), namaBerkas(data.nama));
     } catch (e) {
@@ -147,13 +159,22 @@ export function LayarUtama({ id }: { id: string }) {
 
   const terimaBalasan = async (b: BalasanChat) => {
     if (!data?.lahanId) return;
-    // Bedengan yang disebut chatbot disorot di 3D (FR-604).
     if (b.sorot.length) setTerpilih(b.sorot);
     await gantiSkenario(b.skenario_id);
   };
 
-  if (galat) return <p className={css.galat}>{galat}</p>;
-  if (!data || !indeks) return <p className={css.memuat}>Memuat lahan</p>;
+  if (galat) {
+    return (
+      <div className={css.galatWrap}>
+        <p className={css.galat}>{galat}</p>
+        <Link href="/" className="tombol tombol-utama">
+          ← Kembali ke Daftar Proyek
+        </Link>
+      </div>
+    );
+  }
+  if (!data || !indeks) return <p className={css.memuat}>Menyiapkan simulasi 3D...</p>;
+
   const { spec } = data;
   const H = spec.horizon_minggu;
 
@@ -168,46 +189,43 @@ export function LayarUtama({ id }: { id: string }) {
   });
 
   return (
-    <div className={css.layar}>
-      <header className={css.bilah}>
-        <h1 className={css.judul}>{data.nama}</h1>
-        <span className="sekunder">
-          {luasM2(spec.lahan.luas_m2)}, {luasHa(spec.lahan.luas_m2)}
-        </span>
-        {data.lahanId && (
-          <div className={css.aksiBilah}>
-            {galatPdf && (
-              <p className={css.galatBilah} role="alert">
-                {galatPdf}
-              </p>
-            )}
-            <button type="button" className="tombol tombol-utama tombol-ikon" onClick={unduhPdf} disabled={pdf === "proses"}>
-              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-                <path d="M11 3h2v9.6l3.3-3.3 1.4 1.4L12 16.4l-5.7-5.7 1.4-1.4 3.3 3.3zM4 18h16v2H4z" fill="currentColor" />
-              </svg>
-              {pdf === "proses" ? "Menyiapkan PDF" : "Unduh PDF"}
-            </button>
+    <div className={chatTerbuka ? css.layar : css.layarPenuh}>
+      {/* KIRI: KANVAS 3D PENUH + FLOATING HUD */}
+      <main className={css.viewport}>
+        <div className={css.scene}>
+          <Lahan3D
+            spec={spec}
+            minggu={minggu}
+            tampilan={tampilan}
+            sudut={sudut}
+            terpilih={terpilih}
+            sorotKomoditas={sorot}
+            onPilih={pilih}
+            onPengambil={simpanPengambil}
+          />
+        </div>
+
+        {/* Floating Top-Left: Proyek + Kontrol 3D */}
+        <div className={css.hudTopLeft}>
+          <div className={css.hudChip}>
+            <Link href="/" className={css.backLink} aria-label="Kembali ke proyek">
+              ← Proyek
+            </Link>
+            <span className={css.sep} aria-hidden="true" />
+            <strong className={css.namaLahan}>{data.nama}</strong>
+            <span className={css.luasTag}>
+              {luasM2(spec.lahan.luas_m2)} ({luasHa(spec.lahan.luas_m2)})
+            </span>
           </div>
-        )}
-      </header>
 
-      <main className={css.kiri}>
-        {data.peringatan.length > 0 && (
-          <p className={css.peringatan}>
-            <b>Perhatian:</b> {data.peringatan.join(". ")}.
-          </p>
-        )}
-        <StripRingkasan ringkasan={data.ringkasan} kelasRisiko={data.kelasRisiko} horizon={H} />
-
-        <div className={css.sceneBungkus}>
-          <div className={css.kontrolScene}>
+          <div className={css.hudControls}>
             <Pilihan
               label="Tampilan"
               nilai={tampilan}
               onPilih={setTampilan}
               opsi={[
-                { id: "realistis", label: "Realistis" },
-                { id: "data", label: "Data" },
+                { id: "realistis", label: "3D Realistis" },
+                { id: "data", label: "Mode Data" },
               ]}
             />
             <Pilihan
@@ -221,120 +239,175 @@ export function LayarUtama({ id }: { id: string }) {
               ]}
             />
             {tampilan === "data" && (
-              <div className="field">
-                <label htmlFor="sorot">Sorot komoditas</label>
-                <select id="sorot" value={sorot ?? ""} onChange={(e) => setSorot(e.target.value || null)}>
-                  <option value="">Tidak ada</option>
-                  {daftarKomoditas(spec).map((k) => (
-                    <option key={k} value={k}>
-                      {k}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <select
+                aria-label="Sorot komoditas"
+                className={css.selectMini}
+                value={sorot ?? ""}
+                onChange={(e) => setSorot(e.target.value || null)}
+              >
+                <option value="">Sorot komoditas...</option>
+                {daftarKomoditas(spec).map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
             )}
           </div>
-          <div className={css.scene}>
-            <Lahan3D
-              spec={spec}
-              minggu={minggu}
-              tampilan={tampilan}
-              sudut={sudut}
-              terpilih={terpilih}
-              sorotKomoditas={sorot}
-              onPilih={pilih}
-              onPengambil={simpanPengambil}
-            />
-          </div>
-          {detail.length > 0 && (
-            <aside className={css.detail} aria-label="Detail bedengan">
-              <h2 className={css.subjudul}>
-                {detail.length === 1 ? `Bedengan ${detail[0].kode}` : `${detail.length} bedengan`}
-              </h2>
-              <table className="tabel">
-                <thead>
-                  <tr>
-                    <th>Kode</th>
-                    <th>Komoditas</th>
-                    <th>Status</th>
-                    <th className="angka">Luas</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {detail.map((d) => (
-                    <tr key={d.kode}>
-                      <td>{d.kode}</td>
-                      <td>{d.k.komoditas ?? "kosong"}</td>
-                      <td>{d.k.rusak ? <b>rusak</b> : d.k.status.replaceAll("_", " ")}</td>
-                      <td className="angka">{luasM2(d.luas)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <button type="button" className="tombol" onClick={() => setTerpilih([])}>
-                Tutup
-              </button>
-            </aside>
+        </div>
+
+        {/* Floating Top-Right: Rincian & Unduh PDF */}
+        <div className={css.hudTopRight}>
+          {galatPdf && (
+            <span className={css.galatTag} role="alert">
+              {galatPdf}
+            </span>
+          )}
+          <button
+            type="button"
+            className="tombol"
+            aria-pressed={bukaRincian}
+            onClick={() => setBukaRincian((v) => !v)}
+          >
+            {bukaRincian ? "Tutup Rincian" : "Rincian & Grafik"}
+          </button>
+          {data.lahanId && (
+            <button
+              type="button"
+              className="tombol tombol-utama"
+              onClick={unduhPdf}
+              disabled={pdf === "proses"}
+            >
+              {pdf === "proses" ? "Menyiapkan PDF..." : "Unduh PDF"}
+            </button>
+          )}
+          {!chatTerbuka && (
+            <button type="button" className="tombol" onClick={() => setChatTerbuka(true)}>
+              Buka Chat
+            </button>
           )}
         </div>
 
-        <div className={css.waktu}>
-          <button
-            type="button"
-            className="tombol"
-            onClick={() => setMinggu((m) => Math.max(0, m - 1))}
-            disabled={minggu === 0}
-          >
-            Minggu sebelumnya
-          </button>
-          <div className={`field ${css.slider}`}>
-            <label htmlFor="minggu">
-              Minggu {minggu} dari {H}, {tanggalMinggu(spec.tanggal_mulai, minggu)}
-            </label>
-            <input
-              id="minggu"
-              type="range"
-              min={0}
-              max={H}
-              step={1}
-              value={minggu}
-              onChange={(e) => setMinggu(Number(e.target.value))}
-            />
+        {/* Floating Detail Bedengan saat diklik di 3D */}
+        {detail.length > 0 && (
+          <aside className={css.detail} aria-label="Detail bedengan">
+            <div className={css.detailHead}>
+              <h2 className={css.subjudul}>
+                {detail.length === 1 ? `Bedengan ${detail[0].kode}` : `${detail.length} bedengan dipilih`}
+              </h2>
+              <button type="button" className="tombol" onClick={() => setTerpilih([])}>
+                Tutup
+              </button>
+            </div>
+            <table className="tabel">
+              <thead>
+                <tr>
+                  <th>Kode</th>
+                  <th>Komoditas</th>
+                  <th>Status</th>
+                  <th className="angka">Luas</th>
+                </tr>
+              </thead>
+              <tbody>
+                {detail.map((d) => (
+                  <tr key={d.kode}>
+                    <td>{d.kode}</td>
+                    <td>{d.k.komoditas ?? "kosong"}</td>
+                    <td>{d.k.rusak ? <b>rusak</b> : d.k.status.replaceAll("_", " ")}</td>
+                    <td className="angka">{luasM2(d.luas)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </aside>
+        )}
+
+        {/* Floating Bottom Dock: KPI Ringkas + Timeline Scrubber */}
+        <div className={css.hudBottom}>
+          <StripRingkasan ringkasan={data.ringkasan} kelasRisiko={data.kelasRisiko} horizon={H} />
+
+          <div className={css.timelineDock}>
+            <button
+              type="button"
+              className="tombol"
+              onClick={() => setMinggu((m) => Math.max(0, m - 1))}
+              disabled={minggu === 0}
+              aria-label="Minggu sebelumnya"
+            >
+              ‹
+            </button>
+            <div className={css.sliderWrap}>
+              <label htmlFor="minggu" className={css.sliderLabel}>
+                <strong>Minggu {minggu}</strong> / {H} · {tanggalMinggu(spec.tanggal_mulai, minggu)}
+              </label>
+              <input
+                id="minggu"
+                type="range"
+                min={0}
+                max={H}
+                step={1}
+                value={minggu}
+                onChange={(e) => setMinggu(Number(e.target.value))}
+              />
+            </div>
+            <button
+              type="button"
+              className="tombol"
+              onClick={() => setMinggu((m) => Math.min(H, m + 1))}
+              disabled={minggu === H}
+              aria-label="Minggu berikutnya"
+            >
+              ›
+            </button>
           </div>
-          <button
-            type="button"
-            className="tombol"
-            onClick={() => setMinggu((m) => Math.min(H, m + 1))}
-            disabled={minggu === H}
-          >
-            Minggu berikutnya
-          </button>
         </div>
 
-        <LaciRincian
-          lahanId={data.lahanId}
-          skenarioId={data.skenarioId}
-          minggu={minggu}
-          onGantiSkenario={gantiSkenario}
-        />
+        {/* Slide-over Analytics Sheet (Gantt, Arus Kas, Model, Bandingkan) */}
+        {bukaRincian && (
+          <section className={css.rincianSheet} aria-label="Rincian simulasi">
+            <div className={css.sheetHead}>
+              <strong>Rincian Jadwal, Arus Kas &amp; Perbandingan</strong>
+              <button type="button" className="tombol" onClick={() => setBukaRincian(false)}>
+                Tutup
+              </button>
+            </div>
+            <div className={css.sheetBody}>
+              <LaciRincian
+                lahanId={data.lahanId}
+                skenarioId={data.skenarioId}
+                minggu={minggu}
+                onGantiSkenario={gantiSkenario}
+              />
+            </div>
+          </section>
+        )}
       </main>
 
-      <aside className={css.chat}>
-        {data.lahanId ? (
-          <PanelChat
-            lahanId={data.lahanId}
-            skenarioId={data.skenarioId}
-            minggu={minggu}
-            terpilih={terpilih}
-            onBalasan={terimaBalasan}
-          />
-        ) : (
-          <>
-            <h2 className={css.subjudul}>Chat</h2>
-            <p>Chat tersedia untuk lahan yang ditandai di peta.</p>
-          </>
-        )}
-      </aside>
+      {/* KANAN: AI COPILOT CHAT PENUH (BISA COLLAPSE) */}
+      {chatTerbuka && (
+        <aside className={css.chat}>
+          {data.lahanId ? (
+            <PanelChat
+              lahanId={data.lahanId}
+              skenarioId={data.skenarioId}
+              minggu={minggu}
+              terpilih={terpilih}
+              onBalasan={terimaBalasan}
+              onTutup={() => setChatTerbuka(false)}
+            />
+          ) : (
+            <div className={css.chatOffline}>
+              <div className={css.detailHead}>
+                <h2 className={css.subjudul}>Growcast Copilot</h2>
+                <button type="button" className="tombol" onClick={() => setChatTerbuka(false)}>
+                  Tutup ✕
+                </button>
+              </div>
+              <p className="sekunder">Backend sedang offline. Jalankan server API untuk mengaktifkan AI Copilot.</p>
+            </div>
+          )}
+        </aside>
+      )}
     </div>
   );
 }

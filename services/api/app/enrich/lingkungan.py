@@ -16,6 +16,8 @@ import httpx
 from pydantic import BaseModel
 
 from app.enrich import elevasi, iklim
+from app.enrich import tanah as enrich_tanah
+from app.enrich.tanah import DataTanah
 from app.models.sim import Lingkungan, Titik
 
 CACHE_DEFAULT = Path(__file__).resolve().parents[2] / ".cache" / "lingkungan"
@@ -26,6 +28,7 @@ class HasilPengayaan(BaseModel):
     heightmap: elevasi.Heightmap
     kemiringan: elevasi.Kemiringan
     iklim: iklim.NormalIklim
+    tanah: DataTanah | None = None
     sumber: list[str]
     belum_tersedia: list[str]
 
@@ -34,9 +37,10 @@ class HasilPengayaan(BaseModel):
             suhu_bulanan_c=self.iklim.suhu_bulanan_c,
             hujan_bulanan_mm=self.iklim.hujan_bulanan_mm,
             tinggi_m=self.kemiringan.tinggi_rata_m,
+            ph=self.tanah.ph if self.tanah else None,
             lereng_pct=self.kemiringan.lereng_rata_pct,
             arah_lereng_deg=self.kemiringan.arah_lereng_deg,
-            # pH dan drainase menunggu raster SoilGrids (FR-304).
+            drainase=self.tanah.drainase if self.tanah else None,
         )
 
 
@@ -83,16 +87,28 @@ def perkaya(
     try:
         hm, km = elevasi.hitung(asal, batas_lokal, klien)
         ik = iklim.hitung(asal, klien)
+        tn = enrich_tanah.hitung(asal, klien)
     finally:
         if tutup:
             klien.close()
+    sumber = [elevasi.SUMBER, ik.sumber]
+    belum: list[str] = []
+    if tn is not None:
+        sumber.append(tn.sumber)
+        if tn.ph is None:
+            belum.append("pH tanah")
+        if tn.drainase is None:
+            belum.append("drainase")
+    else:
+        belum.extend(["pH tanah", "drainase"])
     hasil = HasilPengayaan(
         kunci=k,
         heightmap=hm,
         kemiringan=km,
         iklim=ik,
-        sumber=[elevasi.SUMBER, ik.sumber],
-        belum_tersedia=["pH tanah", "drainase"],
+        tanah=tn,
+        sumber=sumber,
+        belum_tersedia=belum,
     )
     tulis_cache(hasil)
     return hasil

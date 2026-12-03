@@ -1,0 +1,86 @@
+"""Uji Vision AI dan endpoint foto/temuan (FR-201 sampai FR-206)."""
+
+from __future__ import annotations
+
+import base64
+import io
+
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from app.ai import vision
+from app.main import app
+
+
+def _buat_jpeg_data_url() -> str:
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), color=(80, 120, 60)).save(buf, format="JPEG")
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return f"data:image/jpeg;base64,{b64}"
+
+
+def test_proyeksi_posisi_utara_dan_timur() -> None:
+    x, y = vision.proyeksikan_posisi((0.0, 0.0), 0.0, vision.ArahRelatif.tengah, 10.0)
+    assert abs(x) < 0.01
+    assert abs(y - 10.0) < 0.01
+
+    x2, y2 = vision.proyeksikan_posisi((0.0, 0.0), 90.0, vision.ArahRelatif.tengah, 10.0)
+    assert abs(x2 - 10.0) < 0.01
+    assert abs(y2) < 0.01
+
+
+def test_alur_unggah_analisis_konfirmasi_foto() -> None:
+    klien = TestClient(app)
+    batas = [
+        [107.0000, -6.7600],
+        [107.0008, -6.7600],
+        [107.0008, -6.7607],
+        [107.0000, -6.7607],
+    ]
+    r_lahan = klien.post("/lahan", json={"nama": "Kebun Foto", "batas": batas})
+    assert r_lahan.status_code == 200
+    lahan_id = r_lahan.json()["id"]
+
+    # Unggah foto dengan EXIF GPS di dalam lahan
+    r_foto = klien.post(
+        f"/lahan/{lahan_id}/foto",
+        json={
+            "data_url": _buat_jpeg_data_url(),
+            "nama_berkas": "sisi-utara.jpg",
+            "label": "Sisi utara",
+            "lat": -6.76035,
+            "lon": 107.0004,
+            "arah": 45.0,
+            "diambil": "2026:12:03 08:15:00",
+        },
+    )
+    assert r_foto.status_code == 200
+    foto = r_foto.json()
+    assert foto["di_dalam_lahan"] is True
+    assert foto["jarak_lahan_m"] == 0.0
+
+    # Analisis Vision AI (menggunakan fallback bila Vertex AI tidak tersedia di test)
+    r_an = klien.post(f"/foto/{foto['id']}/analisis")
+    assert r_an.status_code == 200
+    hasil = r_an.json()
+    assert hasil["hasil_vision"] is not None
+    assert len(hasil["temuan"]) >= 1
+    temuan_pertama = hasil["temuan"][0]
+    # Wajib belum dikonfirmasi sebelum user setuju
+    assert temuan_pertama["dikonfirmasi"] is False
+
+    # Konfirmasi dan geser posisi temuan
+    r_patch = klien.patch(
+        f"/temuan/{temuan_pertama['id']}",
+        json={"dikonfirmasi": True, "x": 12.5, "y": -8.0, "r": 5.0},
+    )
+    assert r_patch.status_code == 200
+    updated = r_patch.json()
+    assert updated["dikonfirmasi"] is True
+    assert updated["x"] == 12.5
+    assert updated["y"] == -8.0
+
+    # Hapus temuan
+    r_del = klien.delete(f"/temuan/{temuan_pertama['id']}")
+    assert r_del.status_code == 200
+    assert r_del.json()["dihapus"] is True

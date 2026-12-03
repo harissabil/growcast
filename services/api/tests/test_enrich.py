@@ -21,6 +21,8 @@ def transport_bidang(asal):
     hitungan = {"elevasi": 0, "iklim": 0}
 
     def tangani(req: httpx.Request) -> httpx.Response:
+        if req.url.host == "maps.isric.org":
+            return httpx.Response(503)
         if req.url.host == "api.open-meteo.com":
             hitungan["elevasi"] += 1
             lat = [float(v) for v in req.url.params["latitude"].split(",")]

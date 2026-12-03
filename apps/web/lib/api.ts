@@ -63,10 +63,27 @@ export interface SkenarioRingkas {
 
 const BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+function sesiAnonim(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    let id = window.localStorage.getItem("growcast_session_id");
+    if (!id) {
+      id = `anon_${Math.random().toString(36).slice(2, 14)}`;
+      window.localStorage.setItem("growcast_session_id", id);
+    }
+    return id;
+  } catch {
+    return null;
+  }
+}
+
 async function minta<T>(path: string, init?: RequestInit): Promise<T> {
+  const sid = sesiAnonim();
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (sid) headers["X-Session-Id"] = sid;
   const r = await fetch(`${BASE}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    headers: { ...headers, ...(init?.headers as Record<string, string> | undefined) },
   });
   if (!r.ok) {
     const isi = (await r.json().catch(() => null)) as { detail?: unknown } | null;
@@ -170,6 +187,54 @@ export interface BarisBanding {
   selisih: number | null;
 }
 
+export interface ObjekFoto {
+  jenis: string;
+  jumlah: number;
+  arah_relatif: string;
+  jarak_m: number;
+}
+
+export interface HasilVision {
+  tutupan: string;
+  tinggi_vegetasi_cm: number;
+  objek: ObjekFoto[];
+  genangan: boolean;
+  kemiringan: string;
+  warna_tanah: string;
+  keyakinan: number;
+}
+
+export interface TemuanFoto {
+  id: string;
+  foto_id: string;
+  lahan_id: string;
+  jenis: string;
+  x: number;
+  y: number;
+  r: number;
+  keyakinan: number;
+  dikonfirmasi: boolean;
+  atribut: Record<string, unknown>;
+}
+
+export interface FotoLahan {
+  id: string;
+  lahan_id: string;
+  nama_berkas: string;
+  mime_type: string;
+  url: string;
+  label: string;
+  lat: number | null;
+  lon: number | null;
+  arah: number | null;
+  diambil: string | null;
+  di_dalam_lahan: boolean | null;
+  jarak_lahan_m: number | null;
+  hasil_vision: HasilVision | null;
+  sumber_analisis: string | null;
+  temuan: TemuanFoto[];
+}
+
 /** Laporan PDF (FR-901). `gambar3d`: data URL PNG atau JPEG dari kanvas 3D. */
 async function laporan(skenarioId: string, gambar3d: string | null): Promise<Blob> {
   const r = await fetch(`${BASE}/skenario/${skenarioId}/ekspor.pdf`, {
@@ -182,6 +247,60 @@ async function laporan(skenarioId: string, gambar3d: string | null): Promise<Blo
     throw new Error(typeof isi?.detail === "string" ? isi.detail : `Laporan gagal dibuat (${r.status}).`);
   }
   return r.blob();
+}
+
+/** Streaming SSE chat: panggil onDelta untuk tiap potongan teks, lalu kembalikan BalasanChat final. */
+async function chatStream(
+  lahanId: string,
+  body: { pesan: string; skenario_id: string; minggu: number; terpilih: string[] },
+  onDelta: (teks: string) => void,
+): Promise<BalasanChat> {
+  const sid = sesiAnonim();
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (sid) headers["X-Session-Id"] = sid;
+  const r = await fetch(`${BASE}/lahan/${lahanId}/chat/stream`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  });
+  if (!r.ok || !r.body) {
+    const isi = (await r.json().catch(() => null)) as { detail?: unknown } | null;
+    throw new Error(typeof isi?.detail === "string" ? isi.detail : `Permintaan gagal (${r.status}).`);
+  }
+  const reader = r.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  let hasil: BalasanChat | null = null;
+  let eventAktif = "message";
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const baris = buf.split("\n");
+    buf = baris.pop() ?? "";
+    for (const line of baris) {
+      const s = line.trim();
+      if (!s) {
+        eventAktif = "message";
+        continue;
+      }
+      if (s.startsWith("event:")) {
+        eventAktif = s.slice(6).trim();
+      } else if (s.startsWith("data:")) {
+        const payload = s.slice(5).trim();
+        if (!payload) continue;
+        if (eventAktif === "delta") {
+          const parsed = JSON.parse(payload) as { teks?: string };
+          if (parsed.teks) onDelta(parsed.teks);
+        } else if (eventAktif === "done") {
+          hasil = JSON.parse(payload) as BalasanChat;
+        }
+      }
+    }
+  }
+  if (!hasil) throw new Error("Aliran balasan AI terputus sebelum selesai.");
+  return hasil;
 }
 
 const kirim = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
@@ -197,6 +316,7 @@ export const api = {
   scene: (id: string) => minta<SceneSpec>(`/skenario/${id}/scene`),
   chat: (lahanId: string, body: { pesan: string; skenario_id: string; minggu: number; terpilih: string[] }) =>
     minta<BalasanChat>(`/lahan/${lahanId}/chat`, kirim(body)),
+  chatStream,
   riwayatChat: (lahanId: string) => minta<PesanChat[]>(`/lahan/${lahanId}/chat`),
   laporan,
   rincian: (id: string) => minta<Rincian>(`/skenario/${id}/rincian`),
@@ -204,4 +324,28 @@ export const api = {
     minta<BarisBanding[]>(`/skenario/bandingkan?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`),
   aksi: (id: string, body: Record<string, unknown>) =>
     minta<{ skenario: SkenarioRingkas }>(`/skenario/${id}/aksi`, kirim(body)),
+  daftarLahan: () => minta<Lahan[]>("/lahan"),
+  buatDemo: () => minta<Lahan>("/lahan/demo", kirim({})),
+  unggahFoto: (
+    lahanId: string,
+    body: {
+      data_url: string;
+      nama_berkas: string;
+      label: string;
+      lat: number | null;
+      lon: number | null;
+      arah: number | null;
+      diambil: string | null;
+    },
+  ) => minta<FotoLahan>(`/lahan/${lahanId}/foto`, kirim(body)),
+  daftarFoto: (lahanId: string) => minta<FotoLahan[]>(`/lahan/${lahanId}/foto`),
+  analisisFoto: (fotoId: string) => minta<FotoLahan>(`/foto/${fotoId}/analisis`, kirim({})),
+  ubahTemuan: (
+    temuanId: string,
+    body: { dikonfirmasi?: boolean; x?: number; y?: number; r?: number; hapus?: boolean },
+  ) =>
+    minta<TemuanFoto | { dihapus: boolean }>(`/temuan/${temuanId}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
 };

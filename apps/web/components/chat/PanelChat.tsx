@@ -1,6 +1,6 @@
 "use client";
 
-// Panel chat (FR-601, FR-603, FR-604, FR-608). Semua angka di balasan berasal dari mesin simulasi.
+// Panel chat streaming SSE (FR-601, FR-603, FR-604, FR-608). Semua angka di balasan berasal dari mesin simulasi.
 
 import { useEffect, useRef, useState } from "react";
 import { api, type BalasanChat } from "@/lib/api";
@@ -19,17 +19,20 @@ export function PanelChat({
   minggu,
   terpilih,
   onBalasan,
+  onTutup,
 }: {
   lahanId: string;
   skenarioId: string;
   minggu: number;
   terpilih: string[];
   onBalasan: (b: BalasanChat) => void;
+  onTutup?: () => void;
 }) {
   const [pesan, setPesan] = useState<Pesan[]>([]);
   const [saran, setSaran] = useState<string[]>(SARAN_AWAL);
   const [teks, setTeks] = useState("");
   const [proses, setProses] = useState(false);
+  const [streamTeks, setStreamTeks] = useState("");
   const [galat, setGalat] = useState<string | null>(null);
   const bawah = useRef<HTMLDivElement>(null);
 
@@ -42,21 +45,28 @@ export function PanelChat({
 
   useEffect(() => {
     bawah.current?.scrollIntoView({ block: "end" });
-  }, [pesan]);
+  }, [pesan, streamTeks]);
 
   const kirim = async (isi: string) => {
     const t = isi.trim();
     if (!t || proses) return;
     setGalat(null);
     setProses(true);
+    setStreamTeks("");
     setPesan((p) => [...p, { peran: "user", isi: t }]);
     setTeks("");
     try {
-      const b = await api.chat(lahanId, { pesan: t, skenario_id: skenarioId, minggu, terpilih });
+      const b = await api.chatStream(
+        lahanId,
+        { pesan: t, skenario_id: skenarioId, minggu, terpilih },
+        (potongan) => setStreamTeks((prev) => prev + potongan),
+      );
+      setStreamTeks("");
       setPesan((p) => [...p, { peran: "asisten", isi: b.balasan }]);
       setSaran(b.saran);
       onBalasan(b);
     } catch (e) {
+      setStreamTeks("");
       setGalat((e as Error).message);
     } finally {
       setProses(false);
@@ -65,7 +75,14 @@ export function PanelChat({
 
   return (
     <section className={css.panel} aria-label="Chat">
-      <h2 className={css.judul}>Chat</h2>
+      <div className={css.kepala}>
+        <h2 className={css.judul}>Growcast Copilot</h2>
+        {onTutup && (
+          <button type="button" className="tombol" onClick={onTutup} aria-label="Tutup panel chat">
+            Tutup ✕
+          </button>
+        )}
+      </div>
       {galat && (
         <p className={css.galat} role="alert">
           {galat}
@@ -83,7 +100,7 @@ export function PanelChat({
             {m.isi}
           </p>
         ))}
-        {proses && <p className={css.asisten}>Menghitung</p>}
+        {proses && <p className={css.asisten}>{streamTeks || "Menghitung..."}</p>}
         <div ref={bawah} />
       </div>
       <div className={css.saran} role="group" aria-label="Saran perintah">
@@ -108,7 +125,7 @@ export function PanelChat({
           value={teks}
           maxLength={1000}
           onChange={(e) => setTeks(e.target.value)}
-          placeholder="Tulis pesan"
+          placeholder="Tulis pesan..."
           autoComplete="off"
         />
         <button type="submit" className="tombol tombol-utama" disabled={proses || !teks.trim()} aria-label="Kirim">

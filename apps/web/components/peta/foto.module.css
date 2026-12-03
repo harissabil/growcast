@@ -1,0 +1,169 @@
+/* Langkah 2: Foto & Vision AI dalam Dark Obsidian Studio */
+.wadah {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.kepala {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--canvas);
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.judul {
+  margin: 0;
+  font-size: var(--size-3);
+  line-height: var(--lh-3);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+}
+
+.galat {
+  margin: 0;
+  padding: 10px 14px;
+  background: var(--neutral-100);
+  border: 1px solid var(--neutral-300);
+  border-radius: var(--radius);
+  font-size: var(--size-1);
+  font-weight: var(--weight-semibold);
+}
+
+.status {
+  margin: 0;
+  color: var(--green-500);
+  font-size: var(--size-1);
+  font-weight: var(--weight-medium);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+@media (width <= 900px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.kolom {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  background: var(--canvas);
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+.panduan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.label {
+  font-size: var(--size-0);
+  line-height: var(--lh-0);
+  color: var(--neutral-500);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.daftarPanduan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.aksiUnggah {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tersembunyi {
+  display: none;
+}
+
+.daftarFoto,
+.daftarTemuan {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.itemFoto,
+.barisTemuan {
+  padding: 10px 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--size-1);
+}
+
+.infoFoto {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--size-1);
+}
+
+.kanvasPeta {
+  width: 100%;
+  height: auto;
+  background: var(--surface-subtle);
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius);
+  touch-action: none;
+}
+
+.poligon {
+  fill: var(--green-100);
+  stroke: var(--green-500);
+  stroke-width: 2;
+}
+
+.titikTemuan {
+  cursor: grab;
+}
+
+.lingkaranAktif {
+  fill: var(--green-700);
+  opacity: 0.85;
+}
+
+.lingkaranCalon {
+  fill: var(--neutral-500);
+  opacity: 0.65;
+}
+
+.teksTitik {
+  fill: var(--neutral-900);
+  font-size: 11px;
+  font-weight: var(--weight-bold);
+  pointer-events: none;
+}
+
+.tombolTemuan {
+  display: flex;
+  gap: 6px;
+}

@@ -79,7 +79,7 @@ def buat_skenario(
         hasil=h,
         dibuat=store.sekarang(),
     )
-    store.SKENARIO[sid] = sk
+    store.simpan_skenario(sk)
     return _ringkas(sk, durasi)
 
 

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Panduan untuk coding agent di repo Growcast. Baca file ini sampai habis sebelum menulis kode. PRD lengkap: https://claude.ai/artifact/FxEBEY7kJW4KMfT41gngwA. Parameter komoditas: https://claude.ai/artifact/2AxY2hFfxY4Pk8SvZnSex9.
+Panduan untuk coding agent di repo Growcast. Baca file ini sampai habis sebelum menulis kode. PRD lengkap: `docs/prd.md`. Pelacak progres: `docs/progress.md`. Parameter komoditas: https://claude.ai/artifact/2AxY2hFfxY4Pk8SvZnSex9.
 
 ## Produk dalam 5 kalimat
 
@@ -27,11 +27,11 @@ Pemilik lahan tidur di Jawa Barat menandai batas lahannya di peta satelit, menam
 | Backend | Python 3.12, FastAPI, Uvicorn, Pydantic v2 |
 | Hitung | NumPy, SciPy (`linprog` metode HiGHS), Shapely, pyproj, rasterio |
 | Laporan PDF | fpdf2, font Plus Jakarta Sans di `services/api/data/font` (lisensi OFL ikut disimpan) |
-| Database | PostgreSQL 15 + PostGIS + pgvector (Cloud SQL) |
-| File | Cloud Storage |
-| AI | Gemini lewat Vertex AI (vision, function calling, output JSON terstruktur), embedding untuk basis pengetahuan |
-| Login | Google Sign-In. Sesi anonim dulu, dipindahkan ke akun saat login |
-| Hosting | Cloud Run (frontend dan backend terpisah) |
+| Database | Neon Postgres (`psycopg` v3: `DATABASE_URL_UNPOOLED` untuk migrasi DDL, `DATABASE_URL` pooled untuk kueri) |
+| File | Neon Object Storage (S3 path-style, bucket `uploads` di `neon.ts`) |
+| AI | Gemini lewat Vertex AI (`gemini-3.8-flash` streaming untuk chat function calling, `gemini-3.1-flash-lite` untuk Vision) |
+| Login | Google Sign-In. Sesi anonim dulu (`X-Session-Id`), dipindahkan ke akun saat login |
+| Hosting | VPS Ubuntu + Nginx (HTTPS) + systemd, auto-deploy lewat GitHub Actions (`.github/workflows/deploy.yml`) |
 
 ## Struktur repo
 
@@ -218,6 +218,29 @@ Repo ini publik. Aturan:
 - Test chatbot: 30 perintah uji di `tests/chat_cases.yaml` dengan tool dan argumen yang diharapkan. Target ≥ 90% benar.
 - Test visual frontend untuk layar utama di 1360 px dan 390 px.
 - Satu lahan cadangan lengkap (`fixtures/demo/`) harus bisa dimuat tanpa memanggil API luar.
+
+## Alur kerja GitHub Flow & CI/CD (wajib)
+
+Branch `main` dilindungi branch ruleset: **dilarang push langsung ke `main`**.
+
+1. **Selalu buat branch baru dari `main` terbaru:**
+   ```bash
+   git checkout main && git pull origin main
+   git checkout -b feat/<topik>   # atau fix/<topik>, ci/<topik>, docs/<topik>
+   ```
+2. **Jalankan seluruh pemeriksaan sebelum commit:**
+   - Secret scanner: `python infra/cek_rahasia.py`
+   - Backend: `cd services/api && uv run ruff check . && uv run ruff format --check . && uv run mypy app && uv run pytest`
+   - Frontend: `pnpm --dir apps/web lint && pnpm --dir apps/web typecheck && pnpm --dir apps/web test`
+3. **Commit, push branch, dan buka Pull Request ke `main`:**
+   ```bash
+   git push -u origin <nama-branch>
+   gh pr create --base main --head <nama-branch> --title "..." --body "..."
+   ```
+4. **Merge & auto-deploy:**
+   - Pastikan workflow CI (`.github/workflows/ci.yml`) lulus di PR.
+   - Merge dengan squash ke `main`. Setelah merge, workflow **Deploy to VPS** (`.github/workflows/deploy.yml`) otomatis menarik kode terbaru ke VPS, rebuild frontend/backend, dan me-restart layanan di `https://43.133.133.39.sslip.io`.
+   - Kredensial produksi (Neon, Vertex AI Service Account, Maps key) hanya disimpan di VPS (`/opt/growcast` & `/etc/growcast`), tidak pernah di repo.
 
 ## Cara kerja agent
 

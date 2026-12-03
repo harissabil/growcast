@@ -390,3 +390,19 @@ def test_sse_reset_dikirim(client, lahan, monkeypatch):
     )
     assert r.status_code == 200
     assert "event: reset" in r.text and "event: done" in r.text
+
+
+def test_tanda_pisah_panjang_dibuang():
+    assert chat.bersihkan("umur 100–120 hari") == "umur 100 sampai 120 hari"
+    assert chat.bersihkan("kubis — cocok") == "kubis, cocok"
+
+
+def test_rekomendasi_menyebut_skor_dan_pembatas_yang_kurang_cocok(client, lahan):
+    lid, sid = lahan
+    h = chat.tools.jalankan(
+        "rekomendasi_komoditas", {}, chat.tools.Konteks(lahan_id=lid, skenario_id=sid)
+    )
+    for k in h.data["kurang_cocok"]:
+        assert k["skor"] < 0.4 and "nama" in k
+    if h.data["kurang_cocok"]:
+        assert "paling mendekati" in h.teks

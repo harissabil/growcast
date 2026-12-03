@@ -732,7 +732,7 @@ def t_rekomendasi(args: dict[str, Any], ctx: Konteks, _: bool) -> HasilTool:
     kecuali = {cari_komoditas(t).id for t in _daftar_teks(args, "kecuali")}
     jumlah = max(1, min(int(args.get("jumlah") or 5), 10))
     cocok: list[tuple[float, Komoditas, float, float]] = []
-    kurang: list[str] = []
+    kurang: list[tuple[float, str, str]] = []  # (skor, nama, faktor pembatas)
     tanpa_data: list[str] = []
     for k in kat.values():
         if k.id in kecuali:
@@ -742,7 +742,10 @@ def t_rekomendasi(args: dict[str, Any], ctx: Konteks, _: bool) -> HasilTool:
             tanpa_data.append(k.nama)
             continue
         if h is None or h.skor is None or not h.lolos:
-            kurang.append(k.nama)
+            pembatas = ""
+            if h is not None and h.faktor_pembatas:
+                pembatas = str(kesesuaian.NAMA_FAKTOR.get(h.faktor_pembatas, h.faktor_pembatas))
+            kurang.append((h.skor if h and h.skor is not None else -1.0, k.nama, pembatas))
             continue
         laba = keuangan.per_m2(k, p, p.model)[0]
         w = optimasi.bobot(k, p).w_per_m2
@@ -763,7 +766,15 @@ def t_rekomendasi(args: dict[str, Any], ctx: Konteks, _: bool) -> HasilTool:
         ]
         teks = f"{awal}, urut menurut prioritas {prioritas}: " + "; ".join(baris) + "."
     if kurang:
-        teks += f" Kurang cocok (skor di bawah 0,4): {', '.join(sorted(kurang))}."
+        # Skor dan faktor pembatas ikut disebut supaya model tidak mengarang alasannya.
+        kurang.sort(key=lambda x: (-x[0], x[1]))
+        rinci = [
+            f"{nama} {f.angka(max(skor, 0), 2)}" + (f" (pembatas: {pembatas})" if pembatas else "")
+            for skor, nama, pembatas in kurang[:5]
+        ]
+        sisa = len(kurang) - len(rinci)
+        teks += f" Kurang cocok (skor di bawah 0,4), yang paling mendekati: {'; '.join(rinci)}"
+        teks += f"; dan {sisa} komoditas lain." if sisa > 0 else "."
     if tanpa_data:
         teks += f" Belum bisa dipilih karena data harga atau biaya belum lengkap: {', '.join(sorted(tanpa_data))}."
     saran = []
@@ -781,7 +792,10 @@ def t_rekomendasi(args: dict[str, Any], ctx: Konteks, _: bool) -> HasilTool:
                 {"id": k.id, "nama": k.nama, "skor": s, "laba_per_100m2": laba * 100}
                 for _, k, s, laba in pilihan
             ],
-            "kurang_cocok": sorted(kurang),
+            "kurang_cocok": [
+                {"nama": nama, "skor": max(skor, 0), "faktor_pembatas": pembatas or None}
+                for skor, nama, pembatas in kurang
+            ],
             "belum_bisa_dipilih": sorted(tanpa_data),
         },
         saran=saran,

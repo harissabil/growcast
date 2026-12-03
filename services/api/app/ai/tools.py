@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from app import aksi, layanan, store
 from app.ai import format as f
+from app.ai import pengetahuan
 from app.models.sim import JenisKejadian, Komoditas, ModelPengelolaan, StatusBedengan
 from app.sim import kesesuaian, keuangan, optimasi
 
@@ -233,7 +234,7 @@ DEFINISI: list[dict[str, Any]] = [
     },
     {
         "name": "cari_pengetahuan",
-        "description": "Cari jawaban budidaya di basis pengetahuan juknis. Wajib dipakai untuk pertanyaan budidaya.",
+        "description": "Cari kutipan juknis resmi Kementan untuk pertanyaan budidaya (hama, penyakit, pupuk, cara tanam, panen). Wajib dipakai untuk pertanyaan budidaya; jawab hanya dari kutipan dan sebut sumbernya.",
         "parameters": _obj({"pertanyaan": {"type": "string"}}, ["pertanyaan"]),
     },
     {
@@ -821,14 +822,43 @@ def t_jadwal(args: dict[str, Any], ctx: Konteks, _: bool) -> HasilTool:
 
 
 def t_cari_pengetahuan(args: dict[str, Any], ctx: Konteks, _: bool) -> HasilTool:
-    # Basis pengetahuan juknis (FR-605, P1) belum dibangun. Jangan menjawab tanpa sumber.
+    """Potongan juknis resmi Kementan yang paling relevan, selalu dengan sumbernya (FR-605)."""
+    temuan = pengetahuan.cari(str(args.get("pertanyaan") or ""))
+    if not temuan:
+        return HasilTool(
+            nama="cari_pengetahuan",
+            teks=(
+                "Saya belum punya rujukan juknis untuk pertanyaan itu. "
+                "Sebaiknya tanyakan ke penyuluh pertanian setempat."
+            ),
+            data={"ditemukan": False},
+        )
+    bagian = [
+        f"{i}. {pengetahuan.kutipan(t.teks)}\n   Sumber: [{pengetahuan.label_sumber(t.dokumen)}]({t.dokumen.url})"
+        for i, t in enumerate(temuan, 1)
+    ]
+    teks = (
+        "Dari juknis Kementerian Pertanian yang tersedia:\n\n"
+        + "\n\n".join(bagian)
+        + "\n\nKondisi lahan bisa berbeda; untuk kepastian, konsultasikan dengan penyuluh pertanian setempat."
+    )
     return HasilTool(
         nama="cari_pengetahuan",
-        teks=(
-            "Saya belum punya rujukan juknis untuk pertanyaan itu. "
-            "Sebaiknya tanyakan ke penyuluh pertanian setempat."
-        ),
-        data={"ditemukan": False},
+        teks=teks,
+        data={
+            "ditemukan": True,
+            "petunjuk": "Jawab hanya dari kutipan ini dan sebut judul sumbernya. Jangan menambah dosis atau angka lain.",
+            "kutipan": [
+                {
+                    "teks": t.teks,
+                    "judul": t.dokumen.judul,
+                    "penerbit": t.dokumen.penerbit,
+                    "tahun": t.dokumen.tahun,
+                    "url": t.dokumen.url,
+                }
+                for t in temuan
+            ],
+        },
     )
 
 

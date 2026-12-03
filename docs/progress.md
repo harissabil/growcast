@@ -181,7 +181,7 @@ Target adalah tanggal paling lambat. Prioritas mengikuti PRD.
 | FR-602 | Function calling ke mesin simulasi | P0 | BE | 6 Des | Agent | Jalan |
 | FR-603 | Bedengan terpilih jadi konteks chat | P0 | FE + BE | 6 Des | Agent | Jalan |
 | FR-604 | Bedengan yang disebut chat disorot di 3D | P0 | FE | 6 Des | Agent | Jalan |
-| FR-605 | Tanya-jawab budidaya bersumber | P1 | BE | 7 Des | | Belum |
+| FR-605 | Tanya-jawab budidaya bersumber | P1 | BE | 7 Des | Agent | Jalan |
 | FR-606 | Panduan kerja minggu ini | P1 | BE | 7 Des | | Belum |
 | FR-607 | Bantu input lahan dan foto | P1 | BE | 7 Des | | Belum |
 | FR-608 | Tombol saran perintah | P0 | FE | 6 Des | Agent | Jalan |
@@ -229,25 +229,17 @@ Target adalah tanggal paling lambat. Prioritas mengikuti PRD.
 
 Isi biaya produksi (BPS SOUH 2018 Jawa Barat) dan harga petani (BPS Statistik Harga Produsen Perdesaan Jawa Barat) di sheet parameter, lalu ekspor ke `komoditas.csv`. Prioritaskan 10 komoditas demo.
 
-Status `services/api/data/komoditas.csv` (ekspor sheet kedua, 2 Desember) dan `data/ecocrop.json` (FAO ECOCROP: suhu, hujan tahunan, pH untuk 25 komoditas). 8 komoditas sudah bisa dipilih.
+Status 3 Desember: semua 25 komoditas bisa dipilih. 17 komoditas yang sebelumnya kosong diisi dengan status `Perlu verifikasi`, dan asal tiap angka dicatat di kolom `catatan_verifikasi` (hanya backend, tidak dikirim ke web).
 
-| Komoditas | Produktivitas | Biaya | Harga | Jendela panen | Bisa dipilih |
-| --- | --- | --- | --- | --- | --- |
-| Sawi/caisim | Terisi | Belum | Belum | Tidak perlu | Belum |
-| Pakcoy | Belum | Belum | Belum | Tidak perlu | Belum |
-| Selada keriting | Belum | Belum | Belum | Tidak perlu | Belum |
-| Bawang daun | Terisi | Belum | Belum | Tidak perlu | Belum |
-| Kubis | Terisi | BPS SOUH 2018 nasional | Terisi | Tidak perlu | Ya |
-| Cabai merah keriting | Terisi | AUT 2024 | Terisi | 12 minggu | Ya |
-| Tomat | Terisi | AUT 2024 | Terisi | 14 minggu | Ya |
-| Buncis | Terisi | AUT 2024 | Terisi | 6 minggu | Ya |
-| Kentang | Terisi | BPS SOUH 2018 nasional | Terisi | Tidak perlu | Ya |
-| Wortel | Terisi | Belum | Belum | Tidak perlu | Belum |
-| Cabai rawit, terung | Terisi | AUT 2024 | Terisi | 21 dan 15 minggu | Ya |
-| Bawang merah | Terisi | BPS SOUH 2018 nasional | Terisi | Tidak perlu | Ya |
-| 12 komoditas lain | 11 terisi, jahe belum | Belum | Belum | Terisi | Belum |
+| Sumber | Komoditas | Catatan |
+| --- | --- | --- |
+| AUT 2024 Ditjen Hortikultura | Cabai merah keriting, cabai rawit, tomat, terung, buncis | Sudah ada sebelumnya |
+| BPS SOUH 2018 nasional (booklet) | Kubis, kentang, bawang merah, bawang daun, bayam, jahe, kacang panjang, kangkung, sawi, semangka, wortel | Rupiah 2018; tunggu indeks IB/IT untuk penyesuaian |
+| Proksi SOUH 2018 Petsai/Sawi | Pakcoy, selada keriting | Belum ada data sendiri, wajib diganti |
+| BPS SOUT 2017 Jawa Tengah | Padi sawah, jagung, kedelai | Rupiah 2017, bukan Jawa Barat |
+| Kajian lokal (jurnal) | Mentimun (Ciamis), kembang kol (Kaltim), bawang putih (Karanganyar), melon (Blitar) | Biaya total saja, tanpa rincian saprodi dan tenaga kerja |
 
-Kurva suhu ada di CSV. Kurva hujan tahunan dan pH diambil dari `ecocrop.json` bila CSV tidak punya. Biaya BPS SOUH 2018 adalah harga 2018 tingkat nasional, belum disesuaikan inflasi dan belum khusus Jawa Barat.
+Kurva suhu ada di CSV. Kurva hujan tahunan dan pH diambil dari `ecocrop.json` bila CSV tidak punya. Semua angka biaya dan harga di atas perlu diverifikasi dan disesuaikan ke harga terbaru sebelum dipakai untuk keputusan nyata.
 
 ## 7. Kesiapan demo
 
@@ -321,6 +313,13 @@ Kurva suhu ada di CSV. Kurva hujan tahunan dan pH diambil dari `ecocrop.json` bi
 ## 10. Log harian
 
 Satu entri per sync malam, terbaru di atas.
+
+### 3 Desember 2026 (agent, chatbot dan data komoditas)
+
+- Chatbot membedakan pertanyaan dan perintah; tool baru `rekomendasi_komoditas`; `paksa` tidak lagi terbuka untuk model; riwayat membawa status konfirmasi (PR #8).
+- Basis pengetahuan FR-605: 48 juknis resmi Kementan dari repository.pertanian.go.id, 2.740 potongan, pencarian BM25 (`app/ai/pengetahuan.py`, dibangun `scripts/bangun_pengetahuan.py`). Jawaban budidaya selalu menyebut judul dan tautan juknis.
+- Stream chat mengirim event `reset` supaya kalimat model sebelum memanggil tool tidak tampil bersama konfirmasi.
+- 17 komoditas dilengkapi dengan status Perlu verifikasi (lihat bagian 6).
 
 ### 2 Desember 2026 (agent, laporan PDF)
 

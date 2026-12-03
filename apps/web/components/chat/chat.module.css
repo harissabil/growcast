@@ -67,6 +67,38 @@
   color: var(--neutral-900);
 }
 
+.md {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.paragrafMd {
+  margin: 0;
+}
+
+.judulMd {
+  margin: 0;
+  font-weight: var(--weight-bold);
+  color: var(--neutral-900);
+}
+
+.daftarMd {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kode {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--neutral-200);
+  font-size: var(--size-0);
+}
+
 .saran {
   display: flex;
   flex-wrap: wrap;

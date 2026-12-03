@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api, type BalasanChat } from "@/lib/api";
+import { MarkdownTeks } from "./MarkdownTeks";
 import css from "./chat.module.css";
 
 interface Pesan {
@@ -95,12 +96,22 @@ export function PanelChat({
             kejadian seperti banjir.
           </p>
         )}
-        {pesan.map((m, i) => (
-          <p key={i} className={m.peran === "user" ? css.user : css.asisten}>
-            {m.isi}
-          </p>
-        ))}
-        {proses && <p className={css.asisten}>{streamTeks || "Menghitung..."}</p>}
+        {pesan.map((m, i) =>
+          m.peran === "user" ? (
+            <p key={i} className={css.user}>
+              {m.isi}
+            </p>
+          ) : (
+            <div key={i} className={css.asisten}>
+              <MarkdownTeks isi={m.isi} />
+            </div>
+          ),
+        )}
+        {proses && (
+          <div className={css.asisten}>
+            {streamTeks ? <MarkdownTeks isi={streamTeks} /> : "Menghitung..."}
+          </div>
+        )}
         <div ref={bawah} />
       </div>
       <div className={css.saran} role="group" aria-label="Saran perintah">

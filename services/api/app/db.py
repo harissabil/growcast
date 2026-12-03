@@ -178,6 +178,14 @@ def hapus_temuan_db(temuan_id: str) -> None:
         conn.execute("DELETE FROM gc_temuan WHERE id = %s", (temuan_id,))
 
 
+def hapus_lahan_db(lahan_id: str) -> None:
+    """Hapus lahan; skenario, foto, dan temuan ikut terhapus lewat ON DELETE CASCADE."""
+    if not aktif():
+        return
+    with psycopg.connect(url_pooled(), autocommit=True) as conn:
+        conn.execute("DELETE FROM gc_lahan WHERE id = %s", (lahan_id,))
+
+
 def pindah_sesi_ke_user(session_id: str, user_id: str) -> int:
     """Pindahkan semua lahan dari sesi anonim ke akun user (FR-1002)."""
     if not aktif():

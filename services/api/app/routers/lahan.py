@@ -204,6 +204,21 @@ def daftar_skenario(lahan_id: str) -> list[SkenarioRingkas]:
     return [ringkas_skenario(s) for s in store.SKENARIO.values() if s.lahan_id == lahan_id]
 
 
+@router.delete("/{lahan_id}")
+def hapus_lahan(
+    lahan_id: str,
+    x_session_id: str | None = Header(default=None),
+    x_user_id: str | None = Header(default=None),
+) -> dict[str, int | bool]:
+    lh = _ambil(lahan_id)
+    milik_user = bool(x_user_id) and lh.user_id == x_user_id
+    milik_sesi = bool(x_session_id) and lh.session_id == x_session_id
+    if (lh.user_id or lh.session_id) and not (milik_user or milik_sesi):
+        raise HTTPException(status_code=403, detail="Lahan ini bukan milik sesi Anda.")
+    jumlah_foto = store.hapus_lahan(lahan_id)
+    return {"dihapus": True, "foto": jumlah_foto}
+
+
 @router.get("/{lahan_id}", response_model=LahanKeluar)
 def ambil_lahan(lahan_id: str) -> LahanKeluar:
     return _keluar(_ambil(lahan_id))

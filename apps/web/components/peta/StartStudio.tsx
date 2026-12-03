@@ -191,7 +191,7 @@ export function StartStudio() {
       <div className={css.welcome}>
         <header className={css.topBar}>
           <div className={css.brand}>
-            <Image src="/growcast-logo.png" alt="Growcast" width={26} height={26} className={css.logoImg} />
+            <Image src="/logo.svg" alt="Growcast" width={26} height={26} className={css.logoImg} />
             <strong>Growcast</strong>
           </div>
         </header>

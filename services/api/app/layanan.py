@@ -29,7 +29,9 @@ def jalankan_aksi(
         hasil=h,
         dibuat=store.sekarang(),
     )
-    store.SKENARIO[anak_id] = sk
+    # Wajib lewat simpan_skenario supaya ikut tersimpan di database. Dulu hanya ke memori,
+    # sehingga skenario hasil chat hilang setiap server di-restart (deploy).
+    store.simpan_skenario(sk)
     evaluasi = None
     if isinstance(body, aksi.SuntikKejadian):
         evaluasi = pipeline.evaluasi_kejadian(induk.input, inp.kejadian[-1], store.komoditas())

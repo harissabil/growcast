@@ -120,3 +120,36 @@ def test_rincian(client, batas_lonlat, lingkungan):
         for b in g["balok"]:
             assert b["tanam"] < b["panen"] <= b["panen_akhir"] <= b["selesai"]
     assert client.get("/skenario/tidak-ada/rincian").status_code == 404
+
+
+def test_skenario_hasil_aksi_ikut_disimpan_ke_database(
+    client, batas_lonlat, lingkungan, monkeypatch
+):
+    """Skenario anak (dari chat atau /aksi) wajib lewat simpan_skenario, bukan hanya memori."""
+    from app import db, store
+
+    tersimpan: list[str] = []
+    monkeypatch.setattr(db, "simpan_skenario_db", lambda sid, *a: tersimpan.append(sid))
+    lh = client.post("/lahan", json={"nama": "Persisten", "batas": batas_lonlat}).json()
+    sk = client.post(
+        f"/lahan/{lh['id']}/skenario",
+        json={"parameter": {"modal": 50_000_000}, "lingkungan": lingkungan.model_dump()},
+    ).json()
+    r = client.post(f"/skenario/{sk['id']}/aksi", json={"tool": "optimasi_ulang"})
+    assert r.status_code == 200, r.text
+    anak = r.json()["skenario"]["id"]
+    assert sk["id"] in tersimpan and anak in tersimpan
+    assert store.SKENARIO[anak].induk_id == sk["id"]
+
+
+def test_skenario_aktif_yang_hilang_dipulihkan(client, batas_lonlat, lingkungan):
+    from app import store
+
+    lh = client.post("/lahan", json={"nama": "Pulih", "batas": batas_lonlat}).json()
+    sk = client.post(
+        f"/lahan/{lh['id']}/skenario",
+        json={"parameter": {"modal": 50_000_000}, "lingkungan": lingkungan.model_dump()},
+    ).json()
+    store.LAHAN[lh["id"]].skenario_aktif = "tidakada0000"
+    assert lh["id"] in store.pulihkan_skenario_aktif()
+    assert client.get(f"/lahan/{lh['id']}").json()["skenario_aktif"] == sk["id"]

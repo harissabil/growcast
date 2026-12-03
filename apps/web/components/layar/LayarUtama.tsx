@@ -28,7 +28,7 @@ interface Data {
   peringatan: string[];
 }
 
-const LANGKAH_PUTAR_MS = 900;
+const LANGKAH_PUTAR_MS = 600;
 
 function perangkatLemah(): boolean {
   if (typeof window === "undefined") return false;
@@ -79,10 +79,17 @@ async function muat(id: string): Promise<Data> {
     return muatContohOffline();
   }
   const lahan = await api.lahan(id);
-  let sid = lahan.skenario_aktif;
-  if (!sid) sid = (await api.daftarSkenario(id)).at(-1)?.id ?? null;
+  const terakhir = async () => (await api.daftarSkenario(id)).at(-1)?.id ?? null;
+  const sid = lahan.skenario_aktif ?? (await terakhir());
   if (!sid) throw new Error("Lahan ini belum punya skenario.");
-  return muatSkenario(id, lahan.nama, sid);
+  try {
+    return await muatSkenario(id, lahan.nama, sid);
+  } catch (e) {
+    // Skenario aktif bisa sudah tidak ada; pakai skenario terakhir yang masih tersimpan.
+    const cadangan = await terakhir();
+    if (!cadangan || cadangan === sid) throw e;
+    return muatSkenario(id, lahan.nama, cadangan);
+  }
 }
 
 function Pilihan<T extends string>({

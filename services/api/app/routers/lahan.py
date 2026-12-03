@@ -96,7 +96,7 @@ def buat_lahan_demo(
     """Buat atau buka proyek lahan demo nyata (Cianjur 0,61 ha) lengkap dengan skenario awal."""
     nama_demo = "Kebun Demo Cianjur"
     for lh in store.LAHAN.values():
-        if lh.nama == nama_demo and lh.skenario_aktif:
+        if lh.nama == nama_demo and lh.skenario_aktif in store.SKENARIO:
             return _keluar(lh)
     batas = [
         (107.0, -6.76),

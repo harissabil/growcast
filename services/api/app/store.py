@@ -177,4 +177,22 @@ def inisialisasi_db() -> bool:
     for row in semua["temuan"]:
         t = Temuan.model_validate(row)
         TEMUAN[t.id] = t
+    pulihkan_skenario_aktif()
     return True
+
+
+def pulihkan_skenario_aktif() -> list[str]:
+    """Arahkan lahan yang skenario aktifnya hilang ke skenario terbaru yang masih ada.
+
+    Data lama bisa menunjuk ke skenario yang tidak pernah tersimpan (sebelum perbaikan
+    layanan.jalankan_aksi). Tanpa ini halaman lahan kosong. Mengembalikan id lahan yang dipulihkan.
+    """
+    dipulihkan = []
+    for lh in LAHAN.values():
+        if lh.skenario_aktif is None or lh.skenario_aktif in SKENARIO:
+            continue
+        milik = [s for s in SKENARIO.values() if s.lahan_id == lh.id]
+        lh.skenario_aktif = max(milik, key=lambda s: s.dibuat).id if milik else None
+        simpan_lahan(lh)
+        dipulihkan.append(lh.id)
+    return dipulihkan

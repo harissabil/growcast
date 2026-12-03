@@ -202,7 +202,7 @@ Sebelum PR, cek: tidak ada nilai warna, ukuran huruf, atau font-weight di luar t
 
 Repo ini publik. Aturan:
 
-- Tidak ada kunci, token, sandi, atau berkas kredensial di repo. `python infra/cek_rahasia.py` wajib lulus; CI menjalankannya, dan hook `.githooks/pre-commit` menjalankannya sebelum commit (aktifkan dengan `git config core.hooksPath .githooks`).
+- Tidak ada kunci, token, sandi, atau berkas kredensial di repo. `python infra/cek_rahasia.py` wajib lulus; CI menjalankannya, dan hook `.githooks/pre-commit` menjalankannya sebelum commit bersama `ruff check` dan `ruff format --check` bila ada berkas Python yang di-stage (aktifkan dengan `git config core.hooksPath .githooks`).
 - Nilai lingkungan diisi di `.env.local` (web) atau konfigurasi Cloud Run / Secret Manager (api). Contohnya di `.env.example`, selalu tanpa nilai rahasia.
 - Vertex AI memakai Application Default Credentials. Jangan menambah kunci API Gemini atau berkas JSON service account.
 - `NEXT_PUBLIC_*` ikut ke bundle browser. Hanya kunci Maps yang boleh di sana, dan wajib dibatasi HTTP referrer serta API yang diizinkan.
@@ -238,8 +238,8 @@ Branch `main` dilindungi branch ruleset: **dilarang push langsung ke `main`**.
    gh pr create --base main --head <nama-branch> --title "..." --body "..."
    ```
 4. **Merge & auto-deploy:**
-   - Pastikan workflow CI (`.github/workflows/ci.yml`) lulus di PR.
-   - Merge dengan squash ke `main`. Setelah merge, workflow **Deploy to VPS** (`.github/workflows/deploy.yml`) otomatis menarik kode terbaru ke VPS, rebuild frontend/backend, dan me-restart layanan di `https://43.133.133.39.sslip.io`.
+   - Jangan merge PR yang CI-nya (`.github/workflows/ci.yml`) gagal. Perbaiki dulu di branch yang sama.
+   - Merge dengan squash ke `main`. Setelah CI di `main` lulus, workflow **Deploy to VPS** (`.github/workflows/deploy.yml`) otomatis menarik kode terbaru ke VPS, rebuild frontend/backend, dan me-restart layanan di `https://43.133.133.39.sslip.io`.
    - Kredensial produksi (Neon, Vertex AI Service Account, Maps key) hanya disimpan di VPS (`/opt/growcast` & `/etc/growcast`), tidak pernah di repo.
 
 ## Cara kerja agent

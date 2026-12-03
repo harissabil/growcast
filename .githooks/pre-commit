@@ -1,3 +1,16 @@
 #!/bin/sh
 # Aktifkan sekali per clone: git config core.hooksPath .githooks
+# Menjalankan pemeriksaan cepat yang sama dengan CI supaya commit tidak gagal di PR.
+set -e
+
 python infra/cek_rahasia.py || python3 infra/cek_rahasia.py
+
+# Python: ruff check dan ruff format hanya bila ada berkas services/api yang di-stage.
+if git diff --cached --name-only --diff-filter=ACMR | grep -q '^services/api/.*\.py$'; then
+  if command -v uv >/dev/null 2>&1; then UV="uv"; else UV="python -m uv"; fi
+  (
+    cd services/api
+    $UV run ruff check . || { echo "ruff check gagal. Perbaiki dulu (uv run ruff check --fix .)."; exit 1; }
+    $UV run ruff format --check . || { echo "Format Python belum rapi. Jalankan: cd services/api && uv run ruff format ."; exit 1; }
+  )
+fi

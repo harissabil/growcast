@@ -94,3 +94,18 @@
   tool: jelaskan_angka
 - pesan: berapa modal awalnya
   tool: jelaskan_angka
+# Pertanyaan informasi tidak boleh terbaca sebagai perintah perubahan (percakapan demo 3 Des 2026).
+- pesan: tanaman lain apa yang cocok mungkin untuk menggantikan kentang?
+  tool: rekomendasi_komoditas
+  args: {kecuali: [kentang]}
+- pesan: saya ingin menanam tanaman lain untuk menggantikan kentang berikan saya list komoditas bisa saya tanam selain kentang
+  tool: rekomendasi_komoditas
+  args: {kecuali: [kentang]}
+- pesan: komoditas apa saja yang cocok di lahan ini?
+  tool: rekomendasi_komoditas
+- pesan: coba ganti tanam kentang jadi tanam terong, apakah bisa?
+  tool: ganti_komoditas
+  args: {komoditas: terong, komoditas_sekarang: kentang}
+- pesan: apakah kubis cocok di lahan ini?
+  tool: kesesuaian_komoditas
+  args: {komoditas: kubis}

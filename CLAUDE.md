@@ -121,10 +121,10 @@ Target waktu: simulasi ulang < 3 detik, Monte Carlo < 5 detik untuk lahan 5 ha. 
 
 ## Chatbot (services/api/app/ai)
 
-- Tool yang tersedia: `pilih_bedengan`, `ganti_komoditas`, `atur_status_bedengan`, `ubah_parameter`, `suntik_kejadian`, `pilih_pemulihan`, `optimasi_ulang`, `bandingkan_skenario`, `jelaskan_angka`, `kesesuaian_komoditas`, `jadwal_minggu`, `cari_pengetahuan`. Skema argumen di PRD bagian Chatbot.
+- Tool yang tersedia: `pilih_bedengan`, `ganti_komoditas`, `atur_status_bedengan`, `ubah_parameter`, `suntik_kejadian`, `pilih_pemulihan`, `optimasi_ulang`, `bandingkan_skenario`, `jelaskan_angka`, `kesesuaian_komoditas`, `rekomendasi_komoditas`, `jadwal_minggu`, `cari_pengetahuan`. Skema argumen di PRD bagian Chatbot.
 - Setiap tool yang mengubah skenario mengembalikan skenario baru + selisih angka. Jawaban chatbot dibentuk dari selisih itu.
 - Konteks per giliran: ringkasan lahan, skenario aktif, minggu yang dilihat, bedengan terpilih di 3D, 10 pesan terakhir (yang lebih lama diringkas).
-- Konfirmasi dulu bila perubahan menyentuh > 30% bedengan atau mengganti model pengelolaan.
+- Konfirmasi dulu bila perubahan menyentuh > 30% bedengan atau mengganti model pengelolaan, dan selalu bila pesan user berbentuk pertanyaan (`chat.bertanya`).
 - Jawaban budidaya hanya dari `cari_pengetahuan` dan wajib menyebut sumber. Tidak ada di basis pengetahuan: katakan tidak tahu.
 - Output vision memakai schema JSON terstruktur dengan nilai enum (PRD bagian Data). Tolak dan minta ulang bila tidak valid.
 

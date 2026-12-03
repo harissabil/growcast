@@ -183,3 +183,119 @@ def test_tanpa_konfigurasi_pakai_aturan(monkeypatch):
     monkeypatch.delenv("GROWCAST_GEMINI_MODEL", raising=False)
     assert chat.pilih_model(chat.Percakapan()).nama == "aturan"
     assert store.komoditas  # store tetap bisa dipakai
+
+
+# ---------------------------------------------------------------- perilaku agen (pertanyaan vs perintah)
+
+
+def test_rekomendasi_komoditas_tidak_mengubah_skenario(client, lahan):
+    lid, sid = lahan
+    sk = store.SKENARIO[sid]
+    ditanam = next(iter(sk.hasil.alokasi.luas_m2))
+    nama = store.komoditas()[ditanam].nama.lower()
+    b = kirim(client, lid, sid, f"tanaman lain apa yang cocok untuk menggantikan {nama}?")
+    assert b["tool"] == ["rekomendasi_komoditas"] and not b["konfirmasi"]
+    assert b["skenario_id"] == sid and "per 100 m²" in b["balasan"]
+    assert f"selain {store.komoditas()[ditanam].nama}" in b["balasan"]
+    # Daftar berasal dari mesin simulasi dan bisa ditelusuri.
+    h = chat.tools.jalankan(
+        "rekomendasi_komoditas",
+        {"kecuali": [ditanam]},
+        chat.tools.Konteks(lahan_id=lid, skenario_id=sid),
+    )
+    assert h.data["rumus_laba"] and all(k["id"] != ditanam for k in h.data["komoditas"])
+    assert all(k["skor"] >= 0.4 for k in h.data["komoditas"])
+
+
+class ModelGegabah:
+    """Meniru model yang langsung memanggil tool pengubah untuk sebuah pertanyaan."""
+
+    nama = "gemini"
+
+    def __init__(self, kode: str, komoditas: str) -> None:
+        self.kode = kode
+        self.komoditas = komoditas
+        self.dilihat: list[list[Konten]] = []
+
+    def giliran(
+        self, sistem: str, konten: list[Konten], tools: list[dict[str, Any]]
+    ) -> KeluaranModel:
+        self.dilihat.append(list(konten))
+        if konten[-1].peran == "tool":
+            return KeluaranModel(teks="Sudah.")
+        return KeluaranModel(
+            panggilan=[
+                PanggilanTool(
+                    nama="ganti_komoditas",
+                    args={"kode": [self.kode], "komoditas": self.komoditas, "paksa": True},
+                )
+            ]
+        )
+
+
+def _bedengan_dan_pengganti(sid: str) -> tuple[str, str]:
+    sk = store.SKENARIO[sid]
+    kode = sk.hasil.tata_letak.bedengan[0].kode
+    tujuan = "umbi_c" if sk.hasil.alokasi.alokasi.get(kode) == "daun_a" else "daun_a"
+    return kode, tujuan
+
+
+def test_pertanyaan_tidak_langsung_mengubah_skenario(client, lahan):
+    lid, sid = lahan
+    kode, tujuan = _bedengan_dan_pengganti(sid)
+    m = ModelGegabah(kode, tujuan)
+    b = chat.giliran(
+        lid, chat.Masuk(pesan=f"bisakah {kode} ditanami {tujuan}?", skenario_id=sid), model=m
+    )
+    # Satu bedengan saja (di bawah ambang 30%), tetapi karena pesannya pertanyaan, tetap ditahan.
+    assert b.konfirmasi and b.skenario_id == sid and "Terapkan" in b.balasan
+    assert client.get(f"/lahan/{lid}").json()["skenario_aktif"] == sid
+
+    # User tidak menjawab dan bertanya hal lain: konfirmasi dianggap batal, dan model diberi tahu.
+    m2 = ModelPalsu()
+    b = chat.giliran(lid, chat.Masuk(pesan="modal awal dari mana?", skenario_id=sid), model=m2)
+    assert not b.konfirmasi and b.skenario_id == sid
+    assert chat.PERCAKAPAN[lid].tertunda is None
+    riwayat = "\n".join(k.teks or "" for k in m2.dilihat[0])
+    assert "[Catatan sistem]" in riwayat and chat.CATATAN_ABAI in riwayat
+    assert "ganti_komoditas" in riwayat
+
+
+def test_perintah_tegas_tetap_langsung_diterapkan(client, lahan):
+    lid, sid = lahan
+    kode, tujuan = _bedengan_dan_pengganti(sid)
+    b = chat.giliran(
+        lid,
+        chat.Masuk(pesan=f"ganti {kode} dengan {tujuan}", skenario_id=sid),
+        model=ModelGegabah(kode, tujuan),
+    )
+    assert not b.konfirmasi and b.skenario_id != sid
+
+
+def test_batal_tercatat_di_riwayat(client, lahan):
+    lid, sid = lahan
+    kirim(client, lid, sid, "modal saya cuma 5 juta")
+    kirim(client, lid, sid, "batal")
+    p = chat.PERCAKAPAN[lid]
+    p.pesan.append(p.pesan[-1].model_copy(update={"peran": "user", "isi": "halo"}))
+    teks = "\n".join(k.teks or "" for k in chat._riwayat(p))
+    assert chat.CATATAN_TOLAK in teks
+
+
+def test_jendela_riwayat_dimulai_dari_user():
+    p = chat.Percakapan()
+    for i in range(15):
+        p.pesan.append(
+            chat.PesanChat(
+                peran="user" if i % 2 == 0 else "asisten", isi=str(i), dibuat=store.sekarang()
+            )
+        )
+    k = chat._riwayat(p)
+    assert k[0].teks and k[0].teks.startswith("[Ringkasan]")
+    peran = [x.peran for x in k]
+    assert all(a != b for a, b in zip(peran, peran[1:], strict=False))
+
+
+def test_penanda_internal_dibuang():
+    teks = "Kubis cocok.\n[Catatan sistem] tool dipanggil: x.\n[Konteks] Lahan A"
+    assert chat.bersihkan(teks) == "Kubis cocok."

@@ -254,6 +254,7 @@ async function chatStream(
   lahanId: string,
   body: { pesan: string; skenario_id: string; minggu: number; terpilih: string[] },
   onDelta: (teks: string) => void,
+  onReset?: () => void,
 ): Promise<BalasanChat> {
   const sid = sesiAnonim();
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -293,6 +294,9 @@ async function chatStream(
         if (eventAktif === "delta") {
           const parsed = JSON.parse(payload) as { teks?: string };
           if (parsed.teks) onDelta(parsed.teks);
+        } else if (eventAktif === "reset") {
+          // Teks sebelum pemanggilan tool bukan jawaban akhir: hapus dari tampilan.
+          onReset?.();
         } else if (eventAktif === "done") {
           hasil = JSON.parse(payload) as BalasanChat;
         }

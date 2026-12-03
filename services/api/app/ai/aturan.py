@@ -83,7 +83,35 @@ def persen(teks: str) -> float | None:
     return None
 
 
+_REKOMENDASI = re.compile(
+    r"rekomendasi|alternatif|pengganti|menggantikan|gantikan|\bselain\b"
+    r"|(?:list|daftar|sebutkan)\s+(?:\w+\s+){0,2}(?:komoditas|tanaman)"
+    r"|(?:komoditas|tanaman|tanam)\s+(?:\w+\s+){0,2}(?:apa|lain)\b.*(?:cocok|sesuai|bisa|bagus|untung)"
+    r"|(?:apa|mana)\s+(?:saja\s+)?yang\s+(?:cocok|sesuai|bagus)"
+)
+_KECUALI = re.compile(
+    r"(?:selain|menggantikan|gantikan|pengganti|ganti)\s+(?:tanaman\s+|komoditas\s+)?([a-z]+(?:\s+[a-z]+)?)"
+)
+_BUKAN_KOMODITAS = {"tanaman", "komoditas", "yang", "apa", "itu", "ini", "lain", "dengan", "saya"}
+
+
+def _rekomendasi(teks: str) -> dict[str, Any]:
+    """Argumen rekomendasi_komoditas; komoditas yang mau diganti ikut dikecualikan."""
+    kecuali: list[str] = []
+    for m in _KECUALI.finditer(teks):
+        kata = m.group(1).split()
+        while kata and kata[-1] in _BUKAN_KOMODITAS | {"berikan", "untuk", "di", "mungkin"}:
+            kata.pop()
+        if kata and kata[0] not in _BUKAN_KOMODITAS and " ".join(kata) not in kecuali:
+            kecuali.append(" ".join(kata))
+    return {"kecuali": kecuali} if kecuali else {}
+
+
 def _ganti(teks: str) -> dict[str, Any] | None:
+    # "coba ganti tanam kentang jadi tanam terong, apakah bisa?" -> buang awalan dan ekor tanya.
+    teks = re.sub(r"^(?:coba|tolong|mohon|saya mau|saya ingin|aku mau)\s+", "", teks)
+    teks = re.sub(r"\s*[,;]\s*(?:apakah|apa|bisa|bisakah|boleh|gimana|bagaimana)\b.*$", "", teks)
+    teks = re.sub(r"\b(?:tanam|tanaman)\s+", "", teks)
     m = re.search(
         r"(?:ganti|ubah|tukar)\s+(.*?)\s+(?:dengan|jadi|menjadi|ke)\s+([a-z ]+?)(?:\s+mulai.*)?[.!?]?$",
         teks,
@@ -148,7 +176,14 @@ def tafsir(pesan: str, minggu_lihat: int) -> list[PanggilanTool] | str:
                 args["komoditas"] = mk.group(1)
         return [PanggilanTool(nama="suntik_kejadian", args=args)]
 
-    if re.match(r"^(ganti|ubah|tukar)\b", t) and (g := _ganti(t)):
+    # Permintaan daftar atau saran komoditas dibaca dulu sebelum perintah ganti, supaya
+    # "tanaman apa yang cocok untuk menggantikan kentang?" tidak terbaca sebagai perintah.
+    if _REKOMENDASI.search(t) and not re.search(r"\b(dengan|jadi|menjadi)\b", t):
+        return [PanggilanTool(nama="rekomendasi_komoditas", args=_rekomendasi(t))]
+
+    if re.match(
+        r"^(?:(?:coba|tolong|mohon|saya mau|saya ingin|aku mau)\s+)?(ganti|ubah|tukar)\b", t
+    ) and (g := _ganti(t)):
         return [PanggilanTool(nama="ganti_komoditas", args=g)]
 
     status = None
@@ -201,7 +236,9 @@ def tafsir(pesan: str, minggu_lihat: int) -> list[PanggilanTool] | str:
             )
         ]
 
-    mk = re.search(
+    # "apakah kubis cocok di lahan ini?": komoditas sebelum kata cocok.
+    mk = re.search(r"^(?:apakah|apa)\s+([a-z ]+?)\s+(?:cocok|sesuai)\b", t)
+    mk = mk or re.search(
         r"(?:cocok|kesesuaian|sesuai)\s+(?:untuk\s+|tidak\s+)?([a-z ]+?)(?:\s+(?:di|untuk|tidak)\b.*)?[?.!]*$",
         t,
     )

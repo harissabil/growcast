@@ -97,6 +97,9 @@ class Komoditas(BaseModel):
     sumber: str = ""
     status_data: str = "Perlu verifikasi"
     peringatan_data: list[str] = Field(default_factory=list)  # ditampilkan bila komoditas dipakai
+    # Catatan internal untuk tim data (asal angka, proksi, yang perlu dicek). Tidak pernah dikirim
+    # ke web: dikecualikan dari serialisasi dan tidak ada di respons API.
+    catatan_verifikasi: str = Field(default="", exclude=True)
 
     @property
     def biaya_ha(self) -> float | None:

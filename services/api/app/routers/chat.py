@@ -36,6 +36,8 @@ def kirim_pesan_stream(lahan_id: str, body: chat.Masuk) -> StreamingResponse:
         for tipe, isi in chat.giliran_stream(lahan_id, body):
             if tipe == "delta" and isinstance(isi, str):
                 yield f"event: delta\ndata: {json.dumps({'teks': isi})}\n\n"
+            elif tipe == "reset":
+                yield "event: reset\ndata: {}\n\n"
             elif tipe == "done" and isinstance(isi, chat.Balasan):
                 store.LAHAN[lahan_id].skenario_aktif = isi.skenario_id
                 store.simpan_lahan(store.LAHAN[lahan_id])

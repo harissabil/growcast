@@ -61,6 +61,7 @@ export function PanelChat({
         lahanId,
         { pesan: t, skenario_id: skenarioId, minggu, terpilih },
         (potongan) => setStreamTeks((prev) => prev + potongan),
+        () => setStreamTeks(""),
       );
       setStreamTeks("");
       setPesan((p) => [...p, { peran: "asisten", isi: b.balasan }]);

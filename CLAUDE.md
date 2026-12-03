@@ -73,6 +73,9 @@ cd services/api && uv run ruff check . && uv run ruff format --check . && uv run
 # mock scene untuk frontend (komoditas sintetis), menulis fixtures/demo dan apps/web/public/mock
 cd services/api && uv run python -m scripts.buat_mock_scene
 
+# bangun ulang basis pengetahuan juknis (FR-605), menulis services/api/data/pengetahuan.json.gz
+cd services/api && uv run python -m scripts.bangun_pengetahuan
+
 # image Cloud Run, dari root repo
 docker build -f infra/api.Dockerfile .
 docker build -f infra/web.Dockerfile --build-arg NEXT_PUBLIC_API_URL=<url api> .
@@ -121,10 +124,10 @@ Target waktu: simulasi ulang < 3 detik, Monte Carlo < 5 detik untuk lahan 5 ha. 
 
 ## Chatbot (services/api/app/ai)
 
-- Tool yang tersedia: `pilih_bedengan`, `ganti_komoditas`, `atur_status_bedengan`, `ubah_parameter`, `suntik_kejadian`, `pilih_pemulihan`, `optimasi_ulang`, `bandingkan_skenario`, `jelaskan_angka`, `kesesuaian_komoditas`, `jadwal_minggu`, `cari_pengetahuan`. Skema argumen di PRD bagian Chatbot.
+- Tool yang tersedia: `pilih_bedengan`, `ganti_komoditas`, `atur_status_bedengan`, `ubah_parameter`, `suntik_kejadian`, `pilih_pemulihan`, `optimasi_ulang`, `bandingkan_skenario`, `jelaskan_angka`, `kesesuaian_komoditas`, `rekomendasi_komoditas`, `jadwal_minggu`, `cari_pengetahuan`. Skema argumen di PRD bagian Chatbot.
 - Setiap tool yang mengubah skenario mengembalikan skenario baru + selisih angka. Jawaban chatbot dibentuk dari selisih itu.
 - Konteks per giliran: ringkasan lahan, skenario aktif, minggu yang dilihat, bedengan terpilih di 3D, 10 pesan terakhir (yang lebih lama diringkas).
-- Konfirmasi dulu bila perubahan menyentuh > 30% bedengan atau mengganti model pengelolaan.
+- Konfirmasi dulu bila perubahan menyentuh > 30% bedengan atau mengganti model pengelolaan, dan selalu bila pesan user berbentuk pertanyaan (`chat.bertanya`).
 - Jawaban budidaya hanya dari `cari_pengetahuan` dan wajib menyebut sumber. Tidak ada di basis pengetahuan: katakan tidak tahu.
 - Output vision memakai schema JSON terstruktur dengan nilai enum (PRD bagian Data). Tolak dan minta ulang bila tidak valid.
 
@@ -191,7 +194,8 @@ Sebelum PR, cek: tidak ada nilai warna, ukuran huruf, atau font-weight di luar t
 
 ## Data dan pihak ketiga
 
-- **Komoditas**: `services/api/data/komoditas.csv` diekspor dari sheet parameter. Baris dengan biaya atau harga kosong tidak bisa dipilih di UI. Kolom `status_data` (Terverifikasi, Sebagian, Perlu verifikasi) ikut ditampilkan di laporan PDF.
+- **Komoditas**: `services/api/data/komoditas.csv` diekspor dari sheet parameter. Baris dengan biaya atau harga kosong tidak bisa dipilih di UI. Kolom `status_data` (Terverifikasi, Sebagian, Perlu verifikasi) ikut ditampilkan di laporan PDF. Kolom `catatan_verifikasi` adalah catatan internal tim data (asal angka, proksi) dan tidak pernah dikirim ke web.
+- **Basis pengetahuan**: `services/api/data/pengetahuan.json.gz`, potongan teks asli juknis resmi Kementan (repository.pertanian.go.id). Tambah dokumen lewat daftar UUID di `scripts/bangun_pengetahuan.py`, jangan menulis isi juknis sendiri.
 - **Elevasi dan iklim**: Open-Meteo (tanpa kunci, gratis non-komersial). Cache hasil per lahan.
 - **Tanah**: REST API SoilGrids sedang dihentikan. Unduh raster pH, tekstur, C-organik untuk bounding box Jawa Barat lewat WCS sekali, simpan di Cloud Storage, baca dengan rasterio.
 - **Google Maps**: kunci frontend dibatasi HTTP referrer. Kuota gratis per SKU per bulan, perlu akun billing.

@@ -17,8 +17,9 @@ from pydantic import BaseModel, Field
 
 from app import aksi, layanan, store
 from app.ai import format as f
+from app.ai import pengetahuan
 from app.models.sim import JenisKejadian, Komoditas, ModelPengelolaan, StatusBedengan
-from app.sim import kesesuaian
+from app.sim import kesesuaian, keuangan, optimasi
 
 AMBANG_KONFIRMASI = 0.3
 LABEL_ANGKA = {
@@ -110,20 +111,24 @@ def _obj(props: dict[str, Any], wajib: list[str] | None = None) -> dict[str, Any
 DEFINISI: list[dict[str, Any]] = [
     {
         "name": "pilih_bedengan",
-        "description": "Cari dan sorot bedengan di 3D menurut ID, rentang baris, komoditas, atau pilihan user.",
+        "description": "Cari dan sorot bedengan di 3D menurut ID, rentang baris, komoditas, atau pilihan user. Hanya membaca.",
         "parameters": _obj(dict(_SELEKSI)),
     },
     {
         "name": "ganti_komoditas",
-        "description": "Ganti komoditas di bedengan tertentu. Bedengan yang diubah menjadi terkunci.",
+        "description": (
+            "MENGUBAH skenario: ganti komoditas di bedengan tertentu, bedengan yang diubah menjadi terkunci. "
+            "Panggil hanya bila user memerintahkan penggantian dengan komoditas tujuan yang jelas. "
+            "Komoditas dengan skor kesesuaian rendah otomatis meminta persetujuan user."
+        ),
         "parameters": _obj(
-            {**_SELEKSI, "komoditas": {"type": "string"}, "paksa": {"type": "boolean"}},
+            {**_SELEKSI, "komoditas": {"type": "string"}},
             ["komoditas"],
         ),
     },
     {
         "name": "atur_status_bedengan",
-        "description": "Ubah status bedengan untuk rentang minggu: aktif, bera, tidak_bisa_dipakai, dikeluarkan.",
+        "description": "MENGUBAH skenario: ubah status bedengan untuk rentang minggu: aktif, bera, tidak_bisa_dipakai, dikeluarkan.",
         "parameters": _obj(
             {
                 **_SELEKSI,
@@ -137,7 +142,7 @@ DEFINISI: list[dict[str, Any]] = [
     },
     {
         "name": "ubah_parameter",
-        "description": "Ubah modal, prioritas, model pengelolaan, porsi bagi hasil, harga sewa, atau harga jual. Memicu optimasi ulang.",
+        "description": "MENGUBAH skenario: ubah modal, prioritas, model pengelolaan, porsi bagi hasil, harga sewa, atau harga jual, lalu optimasi ulang. Hanya bila user menyebut nilai barunya.",
         "parameters": _obj(
             {
                 "modal": {"type": "number", "description": "rupiah"},
@@ -160,7 +165,7 @@ DEFINISI: list[dict[str, Any]] = [
     },
     {
         "name": "suntik_kejadian",
-        "description": "Masukkan kejadian (banjir, kekeringan, hama, penyakit, harga anjlok, lain-lain) di bedengan dan minggu tertentu. Tanyakan tingkat kerusakan bila user tidak menyebutnya.",
+        "description": "MENGUBAH skenario: masukkan kejadian (banjir, kekeringan, hama, penyakit, harga anjlok, lain-lain) di bedengan dan minggu tertentu. Tanyakan minggu dan tingkat kerusakan bila user tidak menyebutnya; jangan menebak.",
         "parameters": _obj(
             {
                 **_SELEKSI,
@@ -174,7 +179,7 @@ DEFINISI: list[dict[str, Any]] = [
     },
     {
         "name": "pilih_pemulihan",
-        "description": "Pilih pemulihan setelah kejadian: tanam_ulang, ganti_cepat, atau bera.",
+        "description": "MENGUBAH skenario: pilih pemulihan setelah kejadian: tanam_ulang, ganti_cepat, atau bera.",
         "parameters": _obj(
             {
                 "kejadian_id": {"type": "string"},
@@ -185,7 +190,7 @@ DEFINISI: list[dict[str, Any]] = [
     },
     {
         "name": "optimasi_ulang",
-        "description": "Hitung ulang alokasi komoditas. Bedengan terkunci dipertahankan bila pertahankan_kunci benar.",
+        "description": "MENGUBAH skenario: hitung ulang alokasi komoditas. Bedengan terkunci dipertahankan bila pertahankan_kunci benar.",
         "parameters": _obj({"pertahankan_kunci": {"type": "boolean"}}),
     },
     {
@@ -195,12 +200,31 @@ DEFINISI: list[dict[str, Any]] = [
     },
     {
         "name": "jelaskan_angka",
-        "description": "Rumus dan sumber data sebuah angka di layar, contoh laba_p50, modal_awal, minggu_balik_modal.",
+        "description": "Nilai, rumus, dan sumber data sebuah angka di layar, contoh laba_p50, modal_awal, balik_modal_p50, peluang_balik_modal. Hanya membaca.",
         "parameters": _obj({"nama": {"type": "string"}}, ["nama"]),
     },
     {
+        "name": "rekomendasi_komoditas",
+        "description": (
+            "Daftar komoditas yang cocok di lahan ini, diurutkan menurut prioritas skenario, "
+            "dengan skor kesesuaian dan perkiraan laba per 100 m². Pakai untuk pertanyaan seperti "
+            "'tanaman apa yang cocok', 'pengganti kentang apa', 'list komoditas selain X'. "
+            "Hanya membaca, tidak mengubah skenario."
+        ),
+        "parameters": _obj(
+            {
+                "kecuali": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "komoditas yang tidak ikut ditampilkan, contoh komoditas yang mau diganti",
+                },
+                "jumlah": {"type": "integer", "description": "jumlah maksimal, default 5"},
+            }
+        ),
+    },
+    {
         "name": "kesesuaian_komoditas",
-        "description": "Skor kesesuaian sebuah komoditas di lahan ini beserta faktor pembatasnya.",
+        "description": "Skor kesesuaian SATU komoditas di lahan ini beserta faktor pembatasnya. Untuk daftar beberapa komoditas pakai rekomendasi_komoditas.",
         "parameters": _obj({"komoditas": {"type": "string"}}, ["komoditas"]),
     },
     {
@@ -210,12 +234,12 @@ DEFINISI: list[dict[str, Any]] = [
     },
     {
         "name": "cari_pengetahuan",
-        "description": "Cari jawaban budidaya di basis pengetahuan juknis. Wajib dipakai untuk pertanyaan budidaya.",
+        "description": "Cari kutipan juknis resmi Kementan untuk pertanyaan budidaya (hama, penyakit, pupuk, cara tanam, panen). Wajib dipakai untuk pertanyaan budidaya; jawab hanya dari kutipan dan sebut sumbernya.",
         "parameters": _obj({"pertanyaan": {"type": "string"}}, ["pertanyaan"]),
     },
     {
         "name": "batalkan_perubahan",
-        "description": "Kembali ke skenario sebelum perubahan terakhir.",
+        "description": "MENGUBAH skenario aktif: kembali ke skenario sebelum perubahan terakhir.",
         "parameters": _obj({}),
     },
 ]
@@ -290,6 +314,9 @@ def pilih(args: dict[str, Any], ctx: Konteks) -> list[str]:
             return sorted(set(ctx.terpilih) & set(semua))
         raise ToolGagalError("Bedengan mana yang dimaksud? Sebut baris, ID, atau pilih di 3D.")
     if not hasil:
+        if args.get("komoditas_sekarang"):
+            nama = cari_komoditas(args["komoditas_sekarang"]).nama
+            raise ToolGagalError(f"Tidak ada bedengan yang sedang ditanami {nama} di skenario ini.")
         raise ToolGagalError("Tidak ada bedengan yang cocok dengan kriteria itu.")
     return sorted(hasil)
 
@@ -408,7 +435,8 @@ def t_ganti_komoditas(args: dict[str, Any], ctx: Konteks, dikonfirmasi: bool) ->
     kode = pilih(args, ctx)
     sk = _sk(ctx)
     ks = sk.hasil.kesesuaian.get(k.id)
-    paksa = bool(args.get("paksa")) or dikonfirmasi
+    # Model tidak bisa memaksa sendiri: peringatan kesesuaian hanya dilewati setelah user setuju.
+    paksa = dikonfirmasi
     if ks is not None and ks.skor is not None and ks.skor < kesesuaian.AMBANG and not paksa:
         pembatas = kesesuaian.NAMA_FAKTOR.get(ks.faktor_pembatas or "", ks.faktor_pembatas)
         return HasilTool(
@@ -689,6 +717,91 @@ def t_kesesuaian(args: dict[str, Any], ctx: Konteks, _: bool) -> HasilTool:
     )  # fmt: skip
 
 
+def _daftar_teks(args: dict[str, Any], kunci: str) -> list[str]:
+    v = args.get(kunci)
+    if v is None:
+        return []
+    return [v] if isinstance(v, str) else [str(x) for x in v]
+
+
+def t_rekomendasi(args: dict[str, Any], ctx: Konteks, _: bool) -> HasilTool:
+    """Komoditas yang lolos kesesuaian, urut menurut bobot optimasi (prioritas skenario)."""
+    sk = _sk(ctx)
+    p = sk.input.parameter
+    kat = store.komoditas()
+    kecuali = {cari_komoditas(t).id for t in _daftar_teks(args, "kecuali")}
+    jumlah = max(1, min(int(args.get("jumlah") or 5), 10))
+    cocok: list[tuple[float, Komoditas, float, float]] = []
+    kurang: list[tuple[float, str, str]] = []  # (skor, nama, faktor pembatas)
+    tanpa_data: list[str] = []
+    for k in kat.values():
+        if k.id in kecuali:
+            continue
+        h = sk.hasil.kesesuaian.get(k.id)
+        if not k.bisa_dipilih:
+            tanpa_data.append(k.nama)
+            continue
+        if h is None or h.skor is None or not h.lolos:
+            pembatas = ""
+            if h is not None and h.faktor_pembatas:
+                pembatas = str(kesesuaian.NAMA_FAKTOR.get(h.faktor_pembatas, h.faktor_pembatas))
+            kurang.append((h.skor if h and h.skor is not None else -1.0, k.nama, pembatas))
+            continue
+        laba = keuangan.per_m2(k, p, p.model)[0]
+        w = optimasi.bobot(k, p).w_per_m2
+        cocok.append((w, k, h.skor, laba))
+    cocok.sort(key=lambda x: -x[0])
+    pilihan = cocok[:jumlah]
+    prioritas = p.prioritas.value.replace("_", " ")
+    nama_kecuali = ", ".join(kat[c].nama for c in sorted(kecuali))
+    awal = f"Komoditas yang cocok di lahan ini{f' selain {nama_kecuali}' if kecuali else ''}"
+    if not pilihan:
+        teks = f"{awal}: tidak ada yang lolos skor kesesuaian 0,4 dengan data lengkap."
+    else:
+        baris = [
+            f"{i}) {k.nama}: skor kesesuaian {f.angka(s, 2)}, perkiraan laba "
+            f"{f.rupiah(laba * 100)} per 100 m² selama {p.horizon_minggu} minggu"
+            + (f", umur panen {k.umur_hari} hari" if k.umur_hari else "")
+            for i, (_, k, s, laba) in enumerate(pilihan, 1)
+        ]
+        teks = f"{awal}, urut menurut prioritas {prioritas}: " + "; ".join(baris) + "."
+    if kurang:
+        # Skor dan faktor pembatas ikut disebut supaya model tidak mengarang alasannya.
+        kurang.sort(key=lambda x: (-x[0], x[1]))
+        rinci = [
+            f"{nama} {f.angka(max(skor, 0), 2)}" + (f" (pembatas: {pembatas})" if pembatas else "")
+            for skor, nama, pembatas in kurang[:5]
+        ]
+        sisa = len(kurang) - len(rinci)
+        teks += f" Kurang cocok (skor di bawah 0,4), yang paling mendekati: {'; '.join(rinci)}"
+        teks += f"; dan {sisa} komoditas lain." if sisa > 0 else "."
+    if tanpa_data:
+        teks += f" Belum bisa dipilih karena data harga atau biaya belum lengkap: {', '.join(sorted(tanpa_data))}."
+    saran = []
+    if kecuali and pilihan:
+        asal = kat[sorted(kecuali)[0]].nama.lower()
+        saran = [f"Ganti {asal} dengan {k.nama.lower()}" for _, k, _, _ in pilihan[:2]]
+    return HasilTool(
+        nama="rekomendasi_komoditas",
+        teks=teks,
+        data={
+            "prioritas": p.prioritas.value,
+            "rumus_urutan": optimasi.bobot(pilihan[0][1], p).rumus if pilihan else None,
+            "rumus_laba": "laba harapan per m² selama horizon (keuangan.per_m2) dikali 100",
+            "komoditas": [
+                {"id": k.id, "nama": k.nama, "skor": s, "laba_per_100m2": laba * 100}
+                for _, k, s, laba in pilihan
+            ],
+            "kurang_cocok": [
+                {"nama": nama, "skor": max(skor, 0), "faktor_pembatas": pembatas or None}
+                for skor, nama, pembatas in kurang
+            ],
+            "belum_bisa_dipilih": sorted(tanpa_data),
+        },
+        saran=saran,
+    )
+
+
 def t_jadwal(args: dict[str, Any], ctx: Konteks, _: bool) -> HasilTool:
     sk = _sk(ctx)
     m = int(args["minggu"]) if args.get("minggu") is not None else ctx.minggu
@@ -723,14 +836,43 @@ def t_jadwal(args: dict[str, Any], ctx: Konteks, _: bool) -> HasilTool:
 
 
 def t_cari_pengetahuan(args: dict[str, Any], ctx: Konteks, _: bool) -> HasilTool:
-    # Basis pengetahuan juknis (FR-605, P1) belum dibangun. Jangan menjawab tanpa sumber.
+    """Potongan juknis resmi Kementan yang paling relevan, selalu dengan sumbernya (FR-605)."""
+    temuan = pengetahuan.cari(str(args.get("pertanyaan") or ""))
+    if not temuan:
+        return HasilTool(
+            nama="cari_pengetahuan",
+            teks=(
+                "Saya belum punya rujukan juknis untuk pertanyaan itu. "
+                "Sebaiknya tanyakan ke penyuluh pertanian setempat."
+            ),
+            data={"ditemukan": False},
+        )
+    bagian = [
+        f"{i}. {pengetahuan.kutipan(t.teks)}\n   Sumber: [{pengetahuan.label_sumber(t.dokumen)}]({t.dokumen.url})"
+        for i, t in enumerate(temuan, 1)
+    ]
+    teks = (
+        "Dari juknis Kementerian Pertanian yang tersedia:\n\n"
+        + "\n\n".join(bagian)
+        + "\n\nKondisi lahan bisa berbeda; untuk kepastian, konsultasikan dengan penyuluh pertanian setempat."
+    )
     return HasilTool(
         nama="cari_pengetahuan",
-        teks=(
-            "Saya belum punya rujukan juknis untuk pertanyaan itu. "
-            "Sebaiknya tanyakan ke penyuluh pertanian setempat."
-        ),
-        data={"ditemukan": False},
+        teks=teks,
+        data={
+            "ditemukan": True,
+            "petunjuk": "Jawab hanya dari kutipan ini dan sebut judul sumbernya. Jangan menambah dosis atau angka lain.",
+            "kutipan": [
+                {
+                    "teks": t.teks,
+                    "judul": t.dokumen.judul,
+                    "penerbit": t.dokumen.penerbit,
+                    "tahun": t.dokumen.tahun,
+                    "url": t.dokumen.url,
+                }
+                for t in temuan
+            ],
+        },
     )
 
 
@@ -759,6 +901,7 @@ PELAKSANA: dict[str, Callable[[dict[str, Any], Konteks, bool], HasilTool]] = {
     "bandingkan_skenario": t_bandingkan,
     "jelaskan_angka": t_jelaskan,
     "kesesuaian_komoditas": t_kesesuaian,
+    "rekomendasi_komoditas": t_rekomendasi,
     "jadwal_minggu": t_jadwal,
     "cari_pengetahuan": t_cari_pengetahuan,
     "batalkan_perubahan": t_batalkan,

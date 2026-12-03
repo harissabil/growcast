@@ -382,6 +382,7 @@ Chatbot adalah cara utama user mengubah simulasi, tetapi tidak pernah menghitung
 | bandingkan\_skenario | dua ID skenario | tabel selisih |
 | jelaskan\_angka | nama angka di layar | rumus dan sumber datanya |
 | kesesuaian\_komoditas | komoditas | skor + faktor pembatas |
+| rekomendasi\_komoditas | kecuali (daftar), jumlah | komoditas yang lolos kesesuaian, urut menurut prioritas skenario, dengan skor dan laba per 100 m² |
 | jadwal\_minggu | nomor minggu | daftar pekerjaan per bedengan |
 | cari\_pengetahuan | pertanyaan | potongan juknis + rujukan |
 
@@ -395,6 +396,8 @@ Chatbot adalah cara utama user mengubah simulasi, tetapi tidak pernah menghitung
 6. **Jawaban budidaya wajib bersumber.** Bila basis pengetahuan tidak punya jawaban, chatbot mengatakan tidak tahu dan menyarankan bertanya ke penyuluh pertanian setempat.
 7. **Bukan nasihat keuangan.** Laporan dan jawaban tentang modal menyebut bahwa angka adalah simulasi berdasarkan data publik.
 8. **Bahasa sederhana.** Hindari istilah teknis. Bila perlu, jelaskan dalam satu kalimat (contoh: HST artinya hari setelah tanam).
+9. **Pertanyaan bukan perintah.** Pertanyaan dan permintaan daftar dijawab dengan tool baca. Bila model memanggil tool pengubah untuk pesan berbentuk pertanyaan, hasilnya selalu ditahan sebagai konfirmasi.
+10. **Riwayat membawa status.** Riwayat yang dikirim ke model mencatat tool yang dipanggil dan status konfirmasi (disetujui, dibatalkan, atau ditinggalkan), supaya perubahan yang dibatalkan tidak dijalankan lagi.
 
 ### Format jawaban setelah perubahan
 

@@ -6,7 +6,8 @@ produktivitas_t_ha, biaya_ha, harga_kg, kurva_kesesuaian, keluarga, panen_berula
 sumber, status_data
 
 Kolom opsional (belum ada di sheet, dibaca bila ditambahkan):
-biaya_saprodi_ha, biaya_tenaga_ha, jendela_panen_minggu, volatilitas
+biaya_saprodi_ha, biaya_tenaga_ha, jendela_panen_minggu, volatilitas,
+catatan_verifikasi (catatan internal tim data, tidak pernah dikirim ke web)
 
 kurva_kesesuaian berisi JSON {"faktor": [min, opt_bawah, opt_atas, maks], ...}
 dengan faktor: suhu, hujan, hujan_tahunan, tinggi, ph, lereng, drainase, cahaya.
@@ -228,5 +229,6 @@ def muat(
                 sumber=sumber,
                 status_data=r["status_data"].strip(),
                 peringatan_data=peringatan,
+                catatan_verifikasi=(r.get("catatan_verifikasi") or "").strip(),
             )
     return hasil

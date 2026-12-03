@@ -24,11 +24,23 @@ SIAP = {
 
 def test_csv_produk_yang_bisa_dipilih():
     k = katalog.muat()
-    assert {c for c, x in k.items() if x.bisa_dipilih} == SIAP
-    assert k["sawi"].data_kurang == ["biaya produksi", "harga jual"]
-    assert "produktivitas" in k["selada_keriting"].data_kurang
+    # Semua komoditas bisa dipilih. Yang diisi dari kajian lokal atau proksi berstatus
+    # "Perlu verifikasi" dan wajib punya catatan internal.
+    assert all(x.bisa_dipilih for x in k.values()), [c for c, x in k.items() if not x.bisa_dipilih]
     assert all(x.biaya_terpisah for c, x in k.items() if c in SIAP)
     assert k["cabai_merah_keriting"].jendela_panen_minggu == 12
+    for x in k.values():
+        if x.status_data == "Perlu verifikasi":
+            assert x.catatan_verifikasi, x.id
+    assert "PROKSI" in k["pakcoy"].catatan_verifikasi
+
+
+def test_catatan_verifikasi_tidak_dikirim_ke_web(client):
+    k = katalog.muat()["pakcoy"]
+    assert "catatan_verifikasi" not in k.model_dump()
+    assert "catatan_verifikasi" not in k.model_dump_json()
+    r = client.get("/komoditas").json()
+    assert all("catatan_verifikasi" not in x for x in r)
 
 
 def test_kurva_ecocrop_dilengkapi():

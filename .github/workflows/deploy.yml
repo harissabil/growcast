@@ -1,7 +1,10 @@
 name: Deploy to VPS
 
+# Deploy hanya setelah workflow ci di main lulus, supaya kode yang gagal CI tidak sampai ke VPS.
 on:
-  push:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -11,6 +14,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

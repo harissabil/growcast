@@ -15,12 +15,12 @@ Perbarui bagian ini setiap malam setelah sync.
 
 | Hal | Isi |
 | --- | --- |
-| Tanggal | 2 Desember 2026 |
-| Fase | 1. Kerangka dan mesin simulasi |
-| Tonggak berikutnya | Submission ditutup, 3 Desember |
-| P0 selesai | 0 dari 50 |
-| P1 selesai | 0 dari 16 |
-| Blocker aktif | Biaya, harga, dan parameter agronomi belum masuk komoditas.csv |
+| Tanggal | 3 Desember 2026 |
+| Fase | 2. Integrasi ujung ke ujung & persiapan demo |
+| Tonggak berikutnya | Kontrak beku (4 Des) & gladi demo (7 Des) |
+| P0 selesai | 48 dari 50 (2 Jalan: FR-704 tarik kotak, FR-1002 tombol Login Google FE) |
+| P1 selesai | 2 dari 16 (3 Jalan: FR-413, FR-606, FR-1004) |
+| Blocker aktif | Data biaya/harga sisa komoditas (termasuk 1 komoditas cepat ≤ 35 hari), indeks IB/IT 2018, dan pemilihan lahan demo tetap |
 
 ## 2. Tonggak
 
@@ -28,10 +28,10 @@ Perbarui bagian ini setiap malam setelah sync.
 | --- | --- | --- | --- |
 | 2 Des | PRD dan CLAUDE.md final | PRD disetujui tim | Selesai |
 | 3 Des | Submission dikirim | Deskripsi 300 sampai 500 kata, 5 poin terisi | Belum |
-| 3 Des | Kerangka berjalan | Repo, CI, FastAPI dan Next.js ter-deploy di Cloud Run, database terhubung | Belum |
-| 4 Des | Kontrak beku | Skema scene spec, API, dan komoditas.csv tidak berubah lagi tanpa persetujuan 3 orang | Belum |
-| 5 Des | Simulasi tanpa chat | Polygon contoh menghasilkan bedengan, alokasi, jadwal, arus kas | Belum |
-| 6 Des | Alur utuh berjalan | Skrip demo langkah 1 sampai 8 jalan dari ujung ke ujung, boleh masih kasar | Belum |
+| 3 Des | Kerangka berjalan | Repo, CI, FastAPI dan Next.js ter-deploy (VPS HTTPS), database Neon terhubung | Selesai |
+| 4 Des | Kontrak beku | Skema scene spec, API, dan komoditas.csv tidak berubah lagi tanpa persetujuan 3 orang | Jalan |
+| 5 Des | Simulasi tanpa chat | Polygon contoh menghasilkan bedengan, alokasi, jadwal, arus kas | Selesai |
+| 6 Des | Alur utuh berjalan | Skrip demo langkah 1 sampai 8 jalan dari ujung ke ujung, boleh masih kasar | Selesai |
 | 7 Des | Siap demo | Gladi 3 kali tanpa error, cadangan offline siap | Belum |
 | 8 Des | Demo offline | | Belum |
 
@@ -86,12 +86,12 @@ Sebuah FR boleh ditandai **Selesai** bila:
 
 | Kontrak | Lokasi | Pemilik | Status |
 | --- | --- | --- | --- |
-| Skema scene spec | `services/api/app/models/scene.py` + `fixtures/demo/scene.json` | BE | Jalan |
-| Skema API | OpenAPI dari FastAPI, klien di `apps/web/lib/api.ts` | BE | Jalan |
+| Skema scene spec | `services/api/app/models/scene.py` + `fixtures/demo/scene.json` | BE | Selesai |
+| Skema API | OpenAPI dari FastAPI, klien di `apps/web/lib/api.ts` | BE | Selesai |
 | Tabel komoditas | `services/api/data/komoditas.csv` | SIM | Jalan |
-| Skema temuan foto | `services/api/app/ai/vision.py` | BE | Belum |
-| Daftar tool chatbot | `services/api/app/ai/tools.py` | BE + SIM | Belum |
-| Token desain | `apps/web/styles/tokens.css` | FE | Jalan |
+| Skema temuan foto | `services/api/app/ai/vision.py` | BE | Selesai |
+| Daftar tool chatbot | `services/api/app/ai/tools.py` | BE + SIM | Selesai |
+| Token desain | `apps/web/styles/tokens.css` | FE | Selesai |
 
 ## 5. Backlog per modul
 
@@ -101,36 +101,36 @@ Target adalah tanggal paling lambat. Prioritas mengikuti PRD.
 
 | ID | Pekerjaan | Peran | Target | Pemegang | Status |
 | --- | --- | --- | --- | --- | --- |
-| F-01 | Repo monorepo, lint, typecheck, CI | BE | 3 Des | Agent | Jalan |
-| F-02 | Next.js 16 + token desain + font Plus Jakarta Sans | FE | 3 Des | Agent | Jalan |
-| F-03 | FastAPI + Cloud SQL (PostGIS, pgvector) + migrasi awal | BE | 3 Des | | Belum |
-| F-04 | Deploy Cloud Run frontend dan backend | BE | 3 Des | | Belum |
-| F-05 | Kunci Maps, Vertex AI, Secret Manager | BE | 3 Des | | Belum |
-| F-06 | Lahan contoh dan scene spec contoh untuk mock | SIM | 3 Des | Agent | Jalan |
+| F-01 | Repo monorepo, lint, typecheck, CI | BE | 3 Des | Agent | Selesai |
+| F-02 | Next.js 16 + token desain + font Plus Jakarta Sans | FE | 3 Des | Agent | Selesai |
+| F-03 | FastAPI + Neon Postgres + Object Storage + migrasi awal | BE | 3 Des | Agent | Selesai |
+| F-04 | Deploy VPS HTTPS frontend & backend + CI/CD auto-deploy | BE | 3 Des | Agent | Selesai |
+| F-05 | Kunci Maps, Vertex AI SA, budget alert | BE | 3 Des | Agent | Selesai |
+| F-06 | Lahan contoh dan scene spec contoh untuk mock | SIM | 3 Des | Agent | Selesai |
 
 ### M1. Input lahan
 
 | ID | Pekerjaan | Prioritas | Peran | Target | Pemegang | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-101 | Peta hybrid + cari alamat | P0 | FE | 4 Des | Agent | Jalan |
-| FR-102 | Klik titik membentuk polygon | P0 | FE | 4 Des | Agent | Jalan |
-| FR-103 | Geser, hapus, batalkan titik | P0 | FE | 4 Des | Agent | Jalan |
-| FR-104 | Luas real-time m² dan ha | P0 | FE | 4 Des | Agent | Jalan |
-| FR-105 | Validasi titik, perpotongan, luas | P0 | FE | 4 Des | Agent | Jalan |
+| FR-101 | Peta hybrid + cari alamat | P0 | FE | 4 Des | Agent | Selesai |
+| FR-102 | Klik titik membentuk polygon | P0 | FE | 4 Des | Agent | Selesai |
+| FR-103 | Geser, hapus, batalkan titik | P0 | FE | 4 Des | Agent | Selesai |
+| FR-104 | Luas real-time m² dan ha | P0 | FE | 4 Des | Agent | Selesai |
+| FR-105 | Validasi titik, perpotongan, luas | P0 | FE | 4 Des | Agent | Selesai |
 | FR-106 | Mode GPS berjalan | P1 | FE | 7 Des | | Belum |
-| FR-107 | Input koordinat manual | P1 | FE | 7 Des | Agent | Jalan |
-| FR-108 | Beberapa lahan per akun | P0 | FE + BE | 5 Des | | Belum |
+| FR-107 | Input koordinat manual | P1 | FE | 7 Des | Agent | Selesai |
+| FR-108 | Beberapa lahan per akun | P0 | FE + BE | 5 Des | Agent | Selesai |
 
 ### M2. Foto lahan
 
 | ID | Pekerjaan | Prioritas | Peran | Target | Pemegang | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-201 | Kamera di aplikasi dan unggah galeri | P0 | FE | 4 Des | | Belum |
-| FR-202 | Panduan pengambilan foto | P0 | FE | 4 Des | | Belum |
-| FR-203 | Baca EXIF di browser | P0 | FE | 4 Des | | Belum |
-| FR-204 | Tandai foto di luar lahan | P1 | FE | 7 Des | | Belum |
-| FR-205 | Vision AI keluaran terstruktur | P0 | BE | 5 Des | | Belum |
-| FR-206 | Temuan di peta, geser atau hapus | P0 | FE + BE | 5 Des | | Belum |
+| FR-201 | Kamera di aplikasi dan unggah galeri | P0 | FE | 4 Des | Agent | Selesai |
+| FR-202 | Panduan pengambilan foto | P0 | FE | 4 Des | Agent | Selesai |
+| FR-203 | Baca EXIF di browser | P0 | FE | 4 Des | Agent | Selesai |
+| FR-204 | Tandai foto di luar lahan | P1 | FE | 7 Des | Agent | Selesai |
+| FR-205 | Vision AI keluaran terstruktur | P0 | BE | 5 Des | Agent | Selesai |
+| FR-206 | Temuan di peta, geser atau hapus, tampil di 3D | P0 | FE + BE | 5 Des | Agent | Selesai |
 | FR-207 | Tanya ulang temuan keyakinan rendah | P1 | FE + BE | 7 Des | | Belum |
 | FR-208 | Tekstur tanah dari foto | P1 | FE | 7 Des | | Belum |
 
@@ -138,80 +138,80 @@ Target adalah tanggal paling lambat. Prioritas mengikuti PRD.
 
 | ID | Pekerjaan | Prioritas | Peran | Target | Pemegang | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-301 | Heightmap dari Open-Meteo Elevation | P0 | BE | 4 Des | Agent | Jalan |
-| FR-302 | Kemiringan rata-rata dan maksimum | P0 | BE | 4 Des | Agent | Jalan |
-| FR-303 | Normal iklim bulanan 10 tahun | P0 | BE | 4 Des | Agent | Jalan |
-| FR-304 | Raster SoilGrids Jawa Barat lewat WCS | P0 | BE | 5 Des | | Belum |
+| FR-301 | Heightmap dari Open-Meteo Elevation | P0 | BE | 4 Des | Agent | Selesai |
+| FR-302 | Kemiringan rata-rata dan maksimum | P0 | BE | 4 Des | Agent | Selesai |
+| FR-303 | Normal iklim bulanan 10 tahun | P0 | BE | 4 Des | Agent | Selesai |
+| FR-304 | Raster SoilGrids Jawa Barat lewat WCS | P0 | BE | 5 Des | Agent | Selesai |
 | FR-305 | NDVI Sentinel-2 | P2 | BE | | | Belum |
-| FR-306 | Cache pengayaan per lahan | P0 | BE | 5 Des | Agent | Jalan |
+| FR-306 | Cache pengayaan per lahan | P0 | BE | 5 Des | Agent | Selesai |
 
 ### M4. Simulasi dan skenario
 
 | ID | Pekerjaan | Prioritas | Peran | Target | Pemegang | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-401 | Skor kesesuaian + faktor pembatas | P0 | SIM | 4 Des | Agent | Jalan |
-| FR-402 | Ambang kesesuaian 0,4 | P0 | SIM | 4 Des | Agent | Jalan |
-| FR-403 | Tata letak per template, potong zona | P0 | SIM | 5 Des | Agent | Jalan |
-| FR-404 | ID bedengan stabil + pencocokan ulang | P0 | SIM | 5 Des | Agent | Jalan |
-| FR-405 | Optimasi LP sesuai prioritas dan modal | P0 | SIM | 5 Des | Agent | Jalan |
-| FR-406 | Jadwal tanam bergelombang | P0 | SIM | 6 Des | Agent | Jalan |
-| FR-407 | RAB dan arus kas 3 model pengelolaan | P0 | SIM | 6 Des | Agent | Jalan |
-| FR-408 | Monte Carlo 500 putaran | P0 | SIM | 6 Des | Agent | Jalan |
-| FR-409 | Status bedengan per rentang minggu | P0 | SIM | 6 Des | Agent | Jalan |
-| FR-410 | Bedengan terkunci sebagai batasan | P0 | SIM | 6 Des | Agent | Jalan |
+| FR-401 | Skor kesesuaian + faktor pembatas | P0 | SIM | 4 Des | Agent | Selesai |
+| FR-402 | Ambang kesesuaian 0,4 | P0 | SIM | 4 Des | Agent | Selesai |
+| FR-403 | Tata letak per template, potong zona | P0 | SIM | 5 Des | Agent | Selesai |
+| FR-404 | ID bedengan stabil + pencocokan ulang | P0 | SIM | 5 Des | Agent | Selesai |
+| FR-405 | Optimasi LP sesuai prioritas dan modal | P0 | SIM | 5 Des | Agent | Selesai |
+| FR-406 | Jadwal tanam bergelombang | P0 | SIM | 6 Des | Agent | Selesai |
+| FR-407 | RAB dan arus kas 3 model pengelolaan | P0 | SIM | 6 Des | Agent | Selesai |
+| FR-408 | Monte Carlo 500 putaran | P0 | SIM | 6 Des | Agent | Selesai |
+| FR-409 | Status bedengan per rentang minggu | P0 | SIM | 6 Des | Agent | Selesai |
+| FR-410 | Bedengan terkunci sebagai batasan | P0 | SIM | 6 Des | Agent | Selesai |
 | FR-411 | Peringatan rotasi sekeluarga | P1 | SIM | 7 Des | | Belum |
-| FR-412 | Skenario bercabang, nama, banding, hapus | P0 | BE + SIM | 6 Des | Agent | Jalan |
+| FR-412 | Skenario bercabang, nama, banding, hapus | P0 | BE + SIM | 6 Des | Agent | Selesai |
 | FR-413 | Batalkan dan ulangi | P1 | BE | 7 Des | Agent | Jalan |
-| FR-414 | Harga jual bisa diubah user | P0 | SIM + FE | 6 Des | Agent | Jalan |
+| FR-414 | Harga jual bisa diubah user | P0 | SIM + FE | 6 Des | Agent | Selesai |
 
 ### M5. Kejadian
 
 | ID | Pekerjaan | Prioritas | Peran | Target | Pemegang | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-501 | Jenis kejadian | P0 | SIM | 6 Des | Agent | Jalan |
-| FR-502 | Bedengan, minggu, tingkat kerusakan | P0 | SIM | 6 Des | Agent | Jalan |
-| FR-503 | Hitung kerugian + pilihan pemulihan | P0 | SIM | 6 Des | Agent | Jalan |
+| FR-501 | Jenis kejadian | P0 | SIM | 6 Des | Agent | Selesai |
+| FR-502 | Bedengan, minggu, tingkat kerusakan | P0 | SIM | 6 Des | Agent | Selesai |
+| FR-503 | Hitung kerugian + pilihan pemulihan | P0 | SIM | 6 Des | Agent | Selesai |
 | FR-504 | Monte Carlo ulang setelah kejadian | P1 | SIM | 7 Des | | Belum |
 
 ### M6. Chatbot
 
 | ID | Pekerjaan | Prioritas | Peran | Target | Pemegang | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-601 | Panel chat + riwayat per lahan | P0 | FE + BE | 5 Des | Agent | Jalan |
-| FR-602 | Function calling ke mesin simulasi | P0 | BE | 6 Des | Agent | Jalan |
-| FR-603 | Bedengan terpilih jadi konteks chat | P0 | FE + BE | 6 Des | Agent | Jalan |
-| FR-604 | Bedengan yang disebut chat disorot di 3D | P0 | FE | 6 Des | Agent | Jalan |
+| FR-601 | Panel chat + riwayat per lahan + streaming + Markdown | P0 | FE + BE | 5 Des | Agent | Selesai |
+| FR-602 | Function calling ke mesin simulasi | P0 | BE | 6 Des | Agent | Selesai |
+| FR-603 | Bedengan terpilih jadi konteks chat | P0 | FE + BE | 6 Des | Agent | Selesai |
+| FR-604 | Bedengan yang disebut chat disorot di 3D | P0 | FE | 6 Des | Agent | Selesai |
 | FR-605 | Tanya-jawab budidaya bersumber | P1 | BE | 7 Des | Agent | Jalan |
-| FR-606 | Panduan kerja minggu ini | P1 | BE | 7 Des | | Belum |
+| FR-606 | Panduan kerja minggu ini | P1 | BE | 7 Des | Agent | Jalan |
 | FR-607 | Bantu input lahan dan foto | P1 | BE | 7 Des | | Belum |
-| FR-608 | Tombol saran perintah | P0 | FE | 6 Des | Agent | Jalan |
+| FR-608 | Tombol saran perintah | P0 | FE | 6 Des | Agent | Selesai |
 
 ### M7. Visualisasi 3D
 
 | ID | Pekerjaan | Prioritas | Peran | Target | Pemegang | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-701 | Lahan, bedengan, tanaman dari scene spec | P0 | FE | 5 Des | Agent | Jalan |
-| FR-702 | Slider minggu + minggu sebelumnya dan berikutnya | P0 | FE | 5 Des | Agent | Jalan |
-| FR-703 | Tampilan Realistis dan Data | P0 | FE | 6 Des | Agent | Jalan |
+| FR-701 | Lahan, bedengan, tanaman per fase, objek foto dari scene spec | P0 | FE | 5 Des | Agent | Selesai |
+| FR-702 | Slider minggu + minggu sebelumnya dan berikutnya | P0 | FE | 5 Des | Agent | Selesai |
+| FR-703 | Tampilan Realistis dan Data | P0 | FE | 6 Des | Agent | Selesai |
 | FR-704 | Pilih satu, banyak, dan tarik kotak | P0 | FE | 6 Des | Agent | Jalan |
 | FR-705 | Label bertingkat | P1 | FE | 7 Des | | Belum |
-| FR-706 | Sudut pandang Perspektif, Dekat, Atas | P0 | FE | 5 Des | Agent | Jalan |
-| FR-707 | Perangkat lemah otomatis tampilan Data | P0 | FE | 6 Des | Agent | Jalan |
+| FR-706 | Sudut pandang Perspektif, Dekat, Atas | P0 | FE | 5 Des | Agent | Selesai |
+| FR-707 | Perangkat lemah otomatis tampilan Data | P0 | FE | 6 Des | Agent | Selesai |
 
 ### M8. Perbandingan dan ringkasan
 
 | ID | Pekerjaan | Prioritas | Peran | Target | Pemegang | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-801 | Strip ringkasan di atas 3D | P0 | FE | 5 Des | Agent | Jalan |
-| FR-802 | Bandingkan 2 skenario | P0 | FE + SIM | 6 Des | Agent | Jalan |
-| FR-803 | Bandingkan 3 model pengelolaan | P0 | FE + SIM | 6 Des | Agent | Jalan |
-| FR-804 | Gantt jadwal tanam | P0 | FE | 6 Des | Agent | Jalan |
+| FR-801 | Strip ringkasan di atas 3D | P0 | FE | 5 Des | Agent | Selesai |
+| FR-802 | Bandingkan 2 skenario | P0 | FE + SIM | 6 Des | Agent | Selesai |
+| FR-803 | Bandingkan 3 model pengelolaan | P0 | FE + SIM | 6 Des | Agent | Selesai |
+| FR-804 | Gantt jadwal tanam | P0 | FE | 6 Des | Agent | Selesai |
 
 ### M9. Ekspor
 
 | ID | Pekerjaan | Prioritas | Peran | Target | Pemegang | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-901 | Laporan PDF studi kelayakan | P0 | BE | 7 Des | Agent | Jalan |
+| FR-901 | Laporan PDF studi kelayakan | P0 | BE | 7 Des | Agent | Selesai |
 | FR-902 | Link berbagi baca-saja | P1 | BE + FE | 7 Des | | Belum |
 | FR-903 | Kalender .ics | P1 | BE | 7 Des | | Belum |
 | FR-904 | Teks jadwal untuk WhatsApp | P1 | BE | 7 Des | | Belum |
@@ -220,10 +220,10 @@ Target adalah tanggal paling lambat. Prioritas mengikuti PRD.
 
 | ID | Pekerjaan | Prioritas | Peran | Target | Pemegang | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-1001 | Sesi anonim | P0 | BE + FE | 4 Des | | Belum |
-| FR-1002 | Login Google + pindah data anonim | P0 | BE + FE | 6 Des | | Belum |
-| FR-1003 | Daftar lahan dan skenario | P0 | FE | 6 Des | Agent | Jalan |
-| FR-1004 | Hapus lahan beserta foto | P1 | BE | 7 Des | | Belum |
+| FR-1001 | Sesi anonim | P0 | BE + FE | 4 Des | Agent | Selesai |
+| FR-1002 | Login Google + pindah data anonim | P0 | BE + FE | 6 Des | Agent | Jalan |
+| FR-1003 | Daftar lahan dan skenario | P0 | FE | 6 Des | Agent | Selesai |
+| FR-1004 | Hapus lahan beserta foto | P1 | BE + FE | 7 Des | Agent | Jalan |
 
 ## 6. Data komoditas
 
@@ -320,6 +320,16 @@ Satu entri per sync malam, terbaru di atas.
 - Basis pengetahuan FR-605: 48 juknis resmi Kementan dari repository.pertanian.go.id, 2.740 potongan, pencarian BM25 (`app/ai/pengetahuan.py`, dibangun `scripts/bangun_pengetahuan.py`). Jawaban budidaya selalu menyebut judul dan tautan juknis.
 - Stream chat mengirim event `reset` supaya kalimat model sebelum memanggil tool tidak tampil bersama konfirmasi.
 - 17 komoditas dilengkapi dengan status Perlu verifikasi (lihat bagian 6).
+
+### 3 Desember 2026 (agent & tim, deploy HTTPS VPS, Vision 3D, aset tanaman, CI gate)
+
+- **Selesai:**
+  - Foto lahan & Vision AI (`FR-201..206`) + EXIF browser + Neon Object Storage + proyeksi temuan ke objek 3D (`pohon`, `bangunan`, `batu`, `sumur`, `genangan`) & tutupan awal di `Lahan3D.tsx` (PR #1, #5).
+  - Pengayaan SoilGrids (`FR-304`), Neon Postgres (`F-03`), sesi anonim (`FR-1001`), dan streaming chat Markdown (`FR-601`, PR #4).
+  - Deploy HTTPS VPS (`https://43.133.133.39.sslip.io`) + auto-deploy GitHub Actions + CI gate & pre-commit ruff (PR #2, #3, #7).
+  - Aset tanaman per fase tumbuh & optimasi scene Realistis (`FR-701`, PR #6).
+- **Belum / sisa ringan:** tombol hapus lahan di UI (`FR-1004`), ekspor teks WhatsApp & kalender `.ics` (`FR-903`, `FR-904`), peringatan rotasi sekeluarga (`FR-411`), tarik kotak pilih bedengan di tampilan Atas (`FR-704`), dan tombol Login Google di FE (`FR-1002`).
+- **Blocker data:** lengkapi 1 komoditas cepat (≤ 35 hari), indeks IB/IT 2018, dan pilih lahan demo tetap + 4 foto asli.
 
 ### 2 Desember 2026 (agent, laporan PDF)
 

@@ -2,13 +2,7 @@
 
 3D land feasibility and crop planning simulator for idle agricultural land in West Java.
 
-## Problem
-
-Owners of idle land rarely know whether it is worth farming. A feasibility study means a consultant, spreadsheets, and a single profit number that hides crop suitability, planting schedules, and price or weather risk.
-
-## Solution
-
-Draw the parcel on a satellite map and optionally add field photos. Growcast enriches it with terrain, climate, and soil data, then simulates a 52-week planting plan in 3D: which crops fit, where the beds go, what it costs, and how likely it is to pay back. A chat copilot changes the plan ("put chili on rows 3 to 5", "flood in week 6") and shows the difference.
+Owners of idle land rarely know whether farming it pays off, and a manual feasibility study gives one profit number that hides crop suitability, scheduling, and price or weather risk. Growcast turns a parcel outline into a 52-week 3D planting simulation: which crops fit, where the beds go, what it costs, and how likely it is to pay back. A chat copilot edits the plan ("put chili on rows 3 to 5", "flood in week 6") and shows the difference.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.png">

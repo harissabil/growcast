@@ -43,6 +43,45 @@ export function FotoLahan({
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   const semuaTemuan: TemuanFoto[] = foto.flatMap((f) => f.temuan);
+  const belumKonfirmasi = semuaTemuan.filter((t) => !t.dikonfirmasi);
+  const adaKonfirmasi = semuaTemuan.some((t) => t.dikonfirmasi);
+
+  const konfirmasiSemua = async () => {
+    if (belumKonfirmasi.length === 0) return;
+    setGalat(null);
+    setProses("Menerapkan semua temuan foto ke lahan...");
+    try {
+      const hasil = await Promise.all(
+        belumKonfirmasi.map((t) => api.ubahTemuan(t.id, { dikonfirmasi: true })),
+      );
+      const peta = new Map<string, TemuanFoto>();
+      for (const r of hasil) {
+        if (!("dihapus" in r)) peta.set(r.id, r);
+      }
+      setFoto((prev) =>
+        prev.map((f) => ({
+          ...f,
+          temuan: f.temuan.map((x) => peta.get(x.id) ?? x),
+        })),
+      );
+    } catch (err) {
+      setGalat((err as Error).message);
+      throw err;
+    } finally {
+      setProses(null);
+    }
+  };
+
+  const lanjut = async () => {
+    if (semuaTemuan.length > 0 && !adaKonfirmasi) {
+      try {
+        await konfirmasiSemua();
+      } catch {
+        return;
+      }
+    }
+    onSelesai();
+  };
 
   const tanganiBerkas = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -131,8 +170,12 @@ export function FotoLahan({
     <div className={css.wadah}>
       <div className={css.kepala}>
         <h2 className={css.judul}>Foto lahan dan temuan AI (opsional)</h2>
-        <button type="button" className="tombol utama" onClick={onSelesai} disabled={proses !== null}>
-          {semuaTemuan.some((t) => t.dikonfirmasi) ? "Lanjut ke simulasi 3D" : "Lewati ke simulasi 3D"}
+        <button type="button" className="tombol utama" onClick={() => void lanjut()} disabled={proses !== null}>
+          {adaKonfirmasi
+            ? "Lanjut ke simulasi 3D"
+            : semuaTemuan.length > 0
+              ? "Terapkan temuan & lanjut ke 3D"
+              : "Lewati ke simulasi 3D"}
         </button>
       </div>
 
@@ -255,7 +298,18 @@ export function FotoLahan({
           </svg>
 
           {semuaTemuan.length > 0 && (
-            <ul className={css.daftarTemuan}>
+            <>
+              {belumKonfirmasi.length > 0 && (
+                <button
+                  type="button"
+                  className="tombol"
+                  disabled={proses !== null}
+                  onClick={() => void konfirmasiSemua()}
+                >
+                  Konfirmasi semua ({belumKonfirmasi.length})
+                </button>
+              )}
+              <ul className={css.daftarTemuan}>
               {semuaTemuan.map((t) => (
                 <li key={t.id} className={css.barisTemuan}>
                   <div>
@@ -279,7 +333,8 @@ export function FotoLahan({
                   </div>
                 </li>
               ))}
-            </ul>
+              </ul>
+            </>
           )}
         </section>
       </div>

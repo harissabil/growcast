@@ -16,9 +16,10 @@ import { type KeadaanBedengan, indeksPenanaman, keadaan, keThree } from "@/lib/s
 import { adaTerrain, dasar, permukaanLahan, tinggiDi } from "@/lib/terrain";
 import { gambarKanvas } from "@/lib/unduh";
 import { acak } from "./acak";
-import { AMBANG_BUAH, bentukTanaman } from "./bentuk";
+import { bentukTanaman } from "./bentuk";
 import { profilBedengan, tajuk } from "./geometri";
 import { Lingkungan } from "./Lingkungan";
+import { faseDari } from "./tanaman";
 import { teksturArsir, teksturMulsa, teksturTanah } from "./tekstur";
 import { DUNIA, token } from "./warna";
 
@@ -43,8 +44,12 @@ export interface Lahan3DProps {
 const TINGGI_GUNDUKAN = 0.22; // Realistis
 const TINGGI_BALOK = 0.25; // Data
 const TINGGI_TANAMAN_DATA = 0.6;
-const MAKS_TANAMAN = 40_000; // batas instance tanaman Realistis (lahan 5 ha tetap ringan)
-const MAKS_BAYANGAN_TANAMAN = 20_000;
+// Batas tanaman Realistis dihitung dari anggaran segitiga, bukan jumlah tetap: aset berdaun
+// banyak (buncis, tomat, cabai sampai 1.300 segitiga) mendapat jumlah tanaman lebih sedikit.
+const ANGGARAN_SEGITIGA = 16_000_000;
+const MIN_TANAMAN = 10_000;
+const MAKS_TANAMAN = 40_000;
+const ANGGARAN_BAYANGAN = 3_000_000; // di atas ini tanaman tidak menebar bayangan
 
 interface PosisiBedengan {
   x: number;
@@ -297,17 +302,26 @@ function Bedengan({
 
 // ------------------------------------------------------------------ tanaman
 
-/** Tanaman per helai daun, satu InstancedMesh per komoditas dan fase (tumbuh, berbuah). */
-function TanamanRealistis({
-  spec,
-  data,
-  onKlik,
-}: {
-  spec: SceneSpec;
-  data: DataBedengan;
-  onKlik: (e: ThreeEvent<MouseEvent>, bed: number) => void;
-}) {
-  const slot = useMemo(() => {
+// Geometri empat fase per komoditas dibuat sekali per sesi (tidak dibuat ulang saat skenario berganti).
+const GEO_FASE = new Map<string, THREE.BufferGeometry[]>();
+function geometriFase(komoditas: string): THREE.BufferGeometry[] {
+  let g = GEO_FASE.get(komoditas);
+  if (!g) {
+    g = bentukTanaman(komoditas).fase.map((buat) => buat());
+    GEO_FASE.set(komoditas, g);
+  }
+  return g;
+}
+const segitigaMaks = (komoditas: string) =>
+  Math.max(...geometriFase(komoditas).map((g) => (g.index ? g.index.count : g.attributes.position.count) / 3));
+
+/**
+ * Tanaman per helai daun, satu InstancedMesh per komoditas dan fase (bibit, muda, dewasa, panen).
+ * Tanaman tidak menerima klik: raycast ke puluhan ribu instance berdaun terlalu berat di setiap
+ * gerakan pointer. Klik di atas tanaman jatuh ke bedengan di bawahnya.
+ */
+function TanamanRealistis({ spec, data }: { spec: SceneSpec; data: DataBedengan }) {
+  const { slot, bayangan } = useMemo(() => {
     const indeksBed = new Map(spec.bedengan.map((b, i) => [b.kode, i]));
     const unik = new Set<string>();
     const pasangan: [number, string][] = [];
@@ -318,13 +332,16 @@ function TanamanRealistis({
       unik.add(kunci);
       pasangan.push([i, p.komoditas]);
     }
-    return slotTanaman(spec.bedengan, pasangan, bentukTanaman, MAKS_TANAMAN);
+    const segitiga = Math.max(1, ...[...new Set(pasangan.map(([, k]) => k))].map(segitigaMaks));
+    const maks = Math.min(MAKS_TANAMAN, Math.max(MIN_TANAMAN, Math.round(ANGGARAN_SEGITIGA / segitiga)));
+    const s = slotTanaman(spec.bedengan, pasangan, bentukTanaman, maks);
+    const total = [...s.values()].reduce((a, x) => a + x.bed.length, 0);
+    return { slot: s, bayangan: total * segitiga <= ANGGARAN_BAYANGAN };
   }, [spec]);
-  const total = useMemo(() => [...slot.values()].reduce((a, s) => a + s.bed.length, 0), [slot]);
   return (
     <>
       {[...slot.entries()].map(([kom, s]) => (
-        <KelompokTanaman key={`${spec.skenario_id}-${kom}`} komoditas={kom} slot={s} data={data} bayangan={total <= MAKS_BAYANGAN_TANAMAN} onKlik={onKlik} />
+        <KelompokTanaman key={`${spec.skenario_id}-${kom}`} komoditas={kom} slot={s} data={data} bayangan={bayangan} />
       ))}
     </>
   );
@@ -337,19 +354,17 @@ function KelompokTanaman({
   slot,
   data,
   bayangan,
-  onKlik,
 }: {
   komoditas: string;
   slot: ReturnType<typeof slotTanaman> extends Map<string, infer S> ? S : never;
   data: DataBedengan;
   bayangan: boolean;
-  onKlik: (e: ThreeEvent<MouseEvent>, bed: number) => void;
 }) {
-  const bentuk = bentukTanaman(komoditas);
-  const geoTumbuh = useMemo(() => bentuk.tumbuh(), [bentuk]);
-  const geoBuah = useMemo(() => (bentuk.buah ? bentuk.buah() : null), [bentuk]);
-  const refT = useRef<THREE.InstancedMesh>(null);
-  const refB = useRef<THREE.InstancedMesh>(null);
+  const geo = geometriFase(komoditas);
+  const ref0 = useRef<THREE.InstancedMesh>(null);
+  const ref1 = useRef<THREE.InstancedMesh>(null);
+  const ref2 = useRef<THREE.InstancedMesh>(null);
+  const ref3 = useRef<THREE.InstancedMesh>(null);
   const invalidate = useThree((s) => s.invalidate);
   const n = slot.bed.length;
   const variasi = useMemo(() => {
@@ -358,50 +373,53 @@ function KelompokTanaman({
   }, [n, komoditas]);
 
   useLayoutEffect(() => {
-    const t = refT.current;
-    const b = refB.current;
-    if (!t) return;
+    const mesh = [ref0.current, ref1.current, ref2.current, ref3.current];
+    if (mesh.some((x) => !x)) return;
+    const fasePer = mesh as THREE.InstancedMesh[];
+    // Instance dipadatkan per fase: hanya tanaman di fase itu yang ditulis dan `count` dipotong,
+    // sehingga GPU tidak memproses verteks tanaman yang tersembunyi di tiga mesh fase lainnya.
+    const isi = [0, 0, 0, 0];
     const m = new THREE.Matrix4();
     const c = new THREE.Color();
     const rusak = new THREE.Color(DUNIA.daunRusak);
+    const skalaV = new THREE.Vector3();
     for (let i = 0; i < n; i++) {
       const bed = slot.bed[i];
       const k = data.keadaan[bed];
-      const aktif = k.komoditas === komoditas && k.pertumbuhan !== null;
-      const g = aktif ? (k.pertumbuhan ?? 0) * (k.rusak ? 0.7 : 1) * (0.9 + (variasi[i] - 0.86) * 0.45) : 0;
-      const berbuah = geoBuah !== null && (k.pertumbuhan ?? 0) >= AMBANG_BUAH;
-      if (aktif) {
-        const [x, z] = keThree(slot.xy[i * 2], slot.xy[i * 2 + 1]);
-        m.makeRotationY(slot.putar[i]);
-        m.scale(new THREE.Vector3(g, g, g));
-        // Duduk di permukaan gundukan: tinggi ujung bedengan diinterpolasi, ditambah profil melintang.
-        const pos = data.posisi[bed];
-        const y = pos.ha + (pos.hb - pos.ha) * slot.sepanjang[i] + tinggiGundukan(slot.melintang[i]);
-        m.setPosition(x, y - 0.01, z);
-      }
-      t.setMatrixAt(i, aktif && !berbuah ? m : NOL);
-      b?.setMatrixAt(i, aktif && berbuah ? m : NOL);
+      if (k.komoditas !== komoditas || k.pertumbuhan === null) continue;
+      // Geometri dipilih per fase tumbuh; di dalam fase tanaman membesar dari 0,75 ke ukuran penuh.
+      const { fase, skala } = faseDari(k.pertumbuhan);
+      const g = skala * (k.rusak ? 0.7 : 1) * (0.9 + (variasi[i] - 0.86) * 0.45);
+      const [x, z] = keThree(slot.xy[i * 2], slot.xy[i * 2 + 1]);
+      m.makeRotationY(slot.putar[i]);
+      m.scale(skalaV.set(g, g, g));
+      // Duduk di permukaan gundukan: tinggi ujung bedengan diinterpolasi, ditambah profil melintang.
+      const pos = data.posisi[bed];
+      const y = pos.ha + (pos.hb - pos.ha) * slot.sepanjang[i] + tinggiGundukan(slot.melintang[i]);
+      m.setPosition(x, y - 0.01, z);
       if (k.rusak) c.copy(rusak).multiplyScalar(variasi[i]);
       else c.setScalar(variasi[i]);
-      t.setColorAt(i, c);
-      b?.setColorAt(i, c);
+      const tujuan = fasePer[fase];
+      tujuan.setMatrixAt(isi[fase], m);
+      tujuan.setColorAt(isi[fase], c);
+      isi[fase]++;
     }
-    for (const x of [t, b]) {
-      if (!x) continue;
+    for (const [f, x] of fasePer.entries()) {
+      x.count = isi[f];
+      x.visible = isi[f] > 0;
       x.instanceMatrix.needsUpdate = true;
       if (x.instanceColor) x.instanceColor.needsUpdate = true;
       x.computeBoundingSphere();
     }
     invalidate();
-  }, [slot, data, komoditas, n, variasi, geoBuah, invalidate]);
+  }, [slot, data, komoditas, n, variasi, invalidate]);
 
-  const klik = (e: ThreeEvent<MouseEvent>) => {
-    if (e.instanceId !== undefined) onKlik(e, slot.bed[e.instanceId]);
-  };
   return (
     <>
-      <instancedMesh ref={refT} args={[geoTumbuh, BAHAN_DAUN, n]} castShadow={bayangan} frustumCulled={false} onClick={klik} />
-      {geoBuah && <instancedMesh ref={refB} args={[geoBuah, BAHAN_DAUN, n]} castShadow={bayangan} frustumCulled={false} onClick={klik} />}
+      <instancedMesh ref={ref0} args={[geo[0], BAHAN_DAUN, n]} castShadow={bayangan} frustumCulled={false} />
+      <instancedMesh ref={ref1} args={[geo[1], BAHAN_DAUN, n]} castShadow={bayangan} frustumCulled={false} />
+      <instancedMesh ref={ref2} args={[geo[2], BAHAN_DAUN, n]} castShadow={bayangan} frustumCulled={false} />
+      <instancedMesh ref={ref3} args={[geo[3], BAHAN_DAUN, n]} castShadow={bayangan} frustumCulled={false} />
     </>
   );
 }
@@ -652,7 +670,7 @@ function Isi(props: Lahan3DProps & { jangkauan: number }) {
         onKlik={klik}
       />
       {realistis ? (
-        <TanamanRealistis spec={spec} data={data} onKlik={klik} />
+        <TanamanRealistis spec={spec} data={data} />
       ) : (
         <TanamanData spec={spec} data={data} sorotKomoditas={sorotKomoditas} onKlik={klik} />
       )}
@@ -684,7 +702,7 @@ export default function Lahan3D(props: Lahan3DProps) {
       frameloop="demand"
       resize={{ scroll: false, debounce: 0 }}
       shadows={realistis ? "soft" : false}
-      dpr={[1, 1.75]}
+      dpr={[1, 1.5]}
       camera={{ fov: 40, near: 0.3, far: 6000 }}
       onCreated={({ gl }) => {
         gl.toneMappingExposure = 0.9;

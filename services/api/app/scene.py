@@ -67,9 +67,7 @@ def bangun(lahan: Lahan, sk: Skenario) -> SceneSpec:
         ),
         tutupan_awal=lahan.tutupan_awal,
         tekstur_tanah=(
-            lahan.pengayaan.tanah.tekstur
-            if lahan.pengayaan and lahan.pengayaan.tanah
-            else None
+            lahan.pengayaan.tanah.tekstur if lahan.pengayaan and lahan.pengayaan.tanah else None
         ),
         objek=objek,
         zona=zona,

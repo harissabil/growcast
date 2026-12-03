@@ -4,6 +4,8 @@
 
 Owners of idle land rarely know whether farming it pays off, and a manual feasibility study gives one profit number that hides crop suitability, scheduling, and price or weather risk. Growcast turns a parcel outline into a 52-week 3D planting simulation: which crops fit, where the beds go, what it costs, and how likely it is to pay back. A chat copilot edits the plan ("put chili on rows 3 to 5", "flood in week 6") and shows the difference.
 
+## Architecture
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="docs/architecture.png">

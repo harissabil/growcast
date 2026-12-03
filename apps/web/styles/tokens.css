@@ -1,20 +1,66 @@
-/* Satu-satunya sumber nilai warna, ukuran huruf, dan jarak. Lihat CLAUDE.md. */
+/* Growcast Dark Glass Spatial Studio — terinspirasi Planner 5D Pro / Spline / Linear */
 :root {
-  --font: "Plus Jakarta Sans", system-ui, sans-serif;
-  --size-1: 14px; --lh-1: 20px;
-  --size-2: 16px; --lh-2: 24px;
-  --size-3: 20px; --lh-3: 28px;
-  --size-4: 28px; --lh-4: 34px;
-  --neutral-900: #1C211E;
-  --neutral-500: #6A716C;
-  --neutral-100: #EEEFEA;
-  --green-700: #2F6B3A;
-  --green-500: #6E9F6A;
-  --green-100: #E2EDDF;
-  --canvas: #FFFFFF;
-  --radius: 6px;
-  --space-1: 4px; --space-2: 8px; --space-3: 16px; --space-4: 24px; --space-5: 32px; --space-6: 48px;
+  --font: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+
+  /* Skala tipografi */
+  --size-0: 12px;
+  --lh-0: 16px;
+  --size-1: 13px;
+  --lh-1: 18px;
+  --size-2: 14px;
+  --lh-2: 20px;
+  --size-3: 17px;
+  --lh-3: 24px;
+  --size-4: 26px;
+  --lh-4: 32px;
+
+  /* Ketebalan */
   --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
   --weight-bold: 700;
+
+  /* Permukaan gelap studio (obsidian & charcoal) */
+  --canvas: #11161D;
+  --surface-subtle: #0B0F14;
+  --surface-elevated: #171E27;
+  --surface-glass: rgba(14, 19, 26, 0.78);
+  --surface-glass-strong: rgba(14, 19, 26, 0.90);
+
+  /* Netral kontras tinggi */
+  --neutral-100: #1B232E;
+  --neutral-200: rgba(255, 255, 255, 0.10);
+  --neutral-300: rgba(255, 255, 255, 0.18);
+  --neutral-500: #8B98A8;
+  --neutral-900: #F1F5F9;
+
+  /* Aksen agronomi emerald */
+  --green-700: #1EA861;
+  --green-600: #25C272;
+  --green-500: #4ADE80;
+  --green-100: rgba(30, 168, 97, 0.16);
+  --text-on-accent: #071A10;
+
+  /* Ambient hero glow */
+  --glow-hero: radial-gradient(60% 45% at 50% 0%, rgba(30, 168, 97, 0.16), transparent 70%);
+
+  /* Radius & elevasi */
+  --radius-sm: 7px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+
+  /* Spasi */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --space-6: 48px;
+
+  /* Transisi mikro */
+  --ease: 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-* { transition: none !important; animation: none !important; }

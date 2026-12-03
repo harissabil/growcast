@@ -1,5 +1,11 @@
 import json
+import os
 from pathlib import Path
+
+os.environ.setdefault("GROWCAST_NO_DB", "1")
+os.environ.setdefault("GROWCAST_NO_STORAGE", "1")
+if os.environ.get("GROWCAST_TEST_LIVE_GEMINI") != "1":
+    os.environ["GROWCAST_GEMINI_MODEL"] = ""
 
 import pytest
 from fastapi.testclient import TestClient

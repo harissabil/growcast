@@ -1,0 +1,705 @@
+/* Centered Welcome Screen — konsisten dengan Dark Glass Spatial Studio di halaman proyek */
+.welcome {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--surface-subtle);
+  background-image: var(--glow-hero);
+  color: var(--neutral-900);
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px var(--space-5);
+  background: var(--surface-glass);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--neutral-200);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--size-2);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+}
+
+.logoImg {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: block;
+}
+
+.heroWrap {
+  width: 100%;
+  max-width: 960px;
+  margin: auto;
+  padding: var(--space-5) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.heroHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.heroTitle {
+  font-size: var(--size-4);
+  line-height: var(--lh-4);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.025em;
+}
+
+.heroSub {
+  color: var(--neutral-500);
+  font-size: var(--size-2);
+  max-width: 600px;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 24px;
+  align-items: stretch;
+}
+
+.colStart,
+.colRecent {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.recentHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sectionTitle {
+  font-size: 11px;
+  font-weight: var(--weight-semibold);
+  color: var(--neutral-500);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.recentCount {
+  font-size: 11px;
+  color: var(--neutral-500);
+  font-variant-numeric: tabular-nums;
+}
+
+.startCardPrimary,
+.startCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+  border-radius: var(--radius-lg);
+  text-align: left;
+  cursor: pointer;
+  background: var(--surface-glass);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--neutral-200);
+  box-shadow: var(--shadow-md);
+  transition: border-color var(--ease), background var(--ease), box-shadow var(--ease);
+}
+
+.startCardPrimary {
+  border-color: var(--green-700);
+  background: var(--surface-glass-strong);
+}
+
+.startCardPrimary:hover:not(:disabled) {
+  background: var(--surface-elevated);
+  border-color: var(--green-500);
+  box-shadow: var(--shadow-lg);
+}
+
+.startCard:hover:not(:disabled) {
+  background: var(--surface-elevated);
+  border-color: var(--neutral-300);
+  box-shadow: var(--shadow-lg);
+}
+
+.cardTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--size-2);
+  font-weight: var(--weight-semibold);
+  color: var(--neutral-900);
+}
+
+.cardArrowPrimary {
+  color: var(--green-500);
+  font-weight: var(--weight-bold);
+}
+
+.cardArrow {
+  color: var(--neutral-500);
+}
+
+.startCard:hover .cardArrow {
+  color: var(--neutral-900);
+}
+
+.cardDesc {
+  font-size: var(--size-1);
+  line-height: 20px;
+  color: var(--neutral-500);
+}
+
+.emptyBox {
+  flex: 1;
+  min-height: 176px;
+  padding: 24px;
+  background: var(--surface-glass);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+
+.emptyTitle {
+  font-size: var(--size-2);
+  font-weight: var(--weight-semibold);
+  color: var(--neutral-900);
+}
+
+.emptySub {
+  font-size: var(--size-1);
+  line-height: 20px;
+  color: var(--neutral-500);
+}
+
+.projectList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-lg);
+  background: var(--surface-glass);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+
+.projectList li {
+  border-bottom: 1px solid var(--neutral-200);
+}
+
+.projectList li:last-child {
+  border-bottom: 0;
+}
+
+.projectItem {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 16px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  transition: background var(--ease);
+}
+
+.projectItem:hover {
+  background: var(--neutral-100);
+}
+
+.rowName {
+  font-size: var(--size-1);
+  font-weight: var(--weight-semibold);
+  color: var(--neutral-900);
+}
+
+.projectMeta {
+  font-size: var(--size-0);
+  color: var(--neutral-500);
+  font-variant-numeric: tabular-nums;
+}
+
+.galat {
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--neutral-100);
+  border: 1px solid var(--neutral-300);
+  font-size: var(--size-1);
+  font-weight: var(--weight-semibold);
+}
+
+/* Floating Glass Stepper Pill */
+.floatingNav {
+  position: fixed;
+  z-index: 20;
+  top: 14px;
+  left: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 14px 6px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-glass-strong);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--neutral-200);
+  box-shadow: var(--shadow-md);
+}
+
+.navBack {
+  background: transparent;
+  border: none;
+  color: var(--green-500);
+  font-size: var(--size-1);
+  font-weight: var(--weight-semibold);
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+
+.navBack:hover {
+  background: var(--green-100);
+}
+
+.navSep {
+  width: 1px;
+  height: 18px;
+  background: var(--neutral-200);
+}
+
+.stepper {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.step,
+.stepActive,
+.stepDone {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--size-0);
+  font-weight: var(--weight-medium);
+  color: var(--neutral-500);
+}
+
+.step span,
+.stepActive span,
+.stepDone span {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: var(--weight-bold);
+  background: var(--neutral-100);
+  color: var(--neutral-500);
+}
+
+.stepActive {
+  color: var(--neutral-900);
+  font-weight: var(--weight-bold);
+}
+
+.stepActive span {
+  background: var(--green-700);
+  color: var(--text-on-accent);
+}
+
+.stepDone span {
+  background: var(--green-100);
+  color: var(--green-500);
+}
+
+/* STEP 1: Full-Bleed Map + Floating Glass Inspector */
+.step1Canvas {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--surface-subtle);
+}
+
+.fullMap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.coordCenter {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 400px 24px 24px;
+  background-color: var(--surface-subtle);
+  background-image: var(--glow-hero);
+}
+
+.coordCard {
+  width: 100%;
+  max-width: 600px;
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+  padding: 22px;
+  background: var(--canvas);
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.coordHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.coordTable {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.coordColHead,
+.coordRow {
+  display: grid;
+  grid-template-columns: 44px 1fr 1fr 36px;
+  align-items: center;
+  gap: 8px;
+}
+
+.coordColHead {
+  font-size: 11px;
+  font-weight: var(--weight-semibold);
+  color: var(--neutral-500);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding-bottom: 4px;
+}
+
+.rowBadge {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-pill);
+  background: var(--green-100);
+  color: var(--green-500);
+  font-size: var(--size-0);
+  font-weight: var(--weight-bold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.coordRow input {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+  color: var(--neutral-900);
+  font-size: var(--size-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.coordRow input:focus {
+  border-color: var(--green-500);
+  box-shadow: 0 0 0 3px var(--green-100);
+  outline: none;
+}
+
+.rowDel {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius);
+  border: 1px solid var(--neutral-200);
+  background: var(--surface-subtle);
+  color: var(--neutral-500);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rowDel:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.rowDel:hover:not(:disabled) {
+  background: var(--neutral-100);
+  color: var(--neutral-900);
+  border-color: var(--neutral-300);
+}
+
+.floatingInspector {
+  position: absolute;
+  z-index: 15;
+  top: 14px;
+  right: 16px;
+  bottom: 36px;
+  width: 356px;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-glass-strong);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--neutral-200);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  overflow: auto;
+}
+
+.inspectorBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.inspectorSub {
+  color: var(--neutral-500);
+  font-size: var(--size-1);
+  margin-top: 2px;
+}
+
+.paneTitle {
+  font-size: var(--size-3);
+  line-height: var(--lh-3);
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+}
+
+.fieldLabel {
+  font-size: var(--size-1);
+  font-weight: var(--weight-semibold);
+}
+
+.metricBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius);
+}
+
+.metricBox > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.metricLabel {
+  font-size: 11px;
+  color: var(--neutral-500);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.metricVal {
+  font-size: var(--size-3);
+  font-weight: var(--weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.metricSub {
+  font-size: var(--size-0);
+  color: var(--green-500);
+  font-variant-numeric: tabular-nums;
+}
+
+.vertexPill {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--green-100);
+  color: var(--green-500);
+  font-size: var(--size-0);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* STEP 2 & STEP 3 */
+.wizardPage {
+  min-height: 100dvh;
+  background-color: var(--surface-subtle);
+  background-image: var(--glow-hero);
+  padding-top: 72px;
+  display: flex;
+  flex-direction: column;
+}
+
+.step2Inner {
+  flex: 1;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 var(--space-4) var(--space-5);
+}
+
+.step3Wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3) var(--space-4) var(--space-5);
+}
+
+.step3Card {
+  width: 100%;
+  max-width: 660px;
+  padding: var(--space-5);
+  background: var(--canvas);
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.step3Head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.presetRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.presetBtn,
+.presetActive {
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  font-size: var(--size-0);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  border: 1px solid var(--neutral-200);
+  background: var(--surface-subtle);
+  color: var(--neutral-500);
+  transition: border-color var(--ease), color var(--ease), background var(--ease);
+}
+
+.presetBtn:hover {
+  border-color: var(--neutral-300);
+  color: var(--neutral-900);
+}
+
+.presetActive {
+  background: var(--green-100);
+  border-color: var(--green-500);
+  color: var(--green-500);
+  font-weight: var(--weight-semibold);
+}
+
+.choiceGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.choiceCard,
+.choiceActive {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border-radius: var(--radius);
+  text-align: left;
+  cursor: pointer;
+  border: 1px solid var(--neutral-200);
+  background: var(--surface-subtle);
+  transition: border-color var(--ease), background var(--ease), box-shadow var(--ease);
+}
+
+.choiceCard strong,
+.choiceActive strong {
+  font-size: var(--size-1);
+  font-weight: var(--weight-bold);
+  color: var(--neutral-900);
+}
+
+.choiceCard span,
+.choiceActive span {
+  font-size: var(--size-0);
+  line-height: 16px;
+  color: var(--neutral-500);
+}
+
+.choiceCard:hover {
+  border-color: var(--neutral-300);
+  background: var(--surface-elevated);
+}
+
+.choiceActive {
+  border-color: var(--green-500);
+  background: var(--green-100);
+  box-shadow: 0 0 0 1px var(--green-500);
+}
+
+.choiceActive strong {
+  color: var(--green-500);
+}
+
+@media (width < 900px) {
+  .columns,
+  .choiceGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .step1Canvas {
+    height: auto;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .fullMap {
+    position: relative;
+    height: 60dvh;
+  }
+
+  .coordCenter {
+    padding: 80px 16px 24px;
+  }
+
+  .floatingInspector {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    width: 100%;
+    border-radius: 0;
+  }
+}

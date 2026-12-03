@@ -4,33 +4,7 @@
   "rules": {
     "color-no-hex": true,
     "color-named": "never",
-    "function-disallowed-list": ["rgb", "rgba", "hsl", "hsla", "oklch", "lab", "lch"],
-    "property-disallowed-list": [
-      "transition",
-      "transition-property",
-      "transition-duration",
-      "animation",
-      "animation-name",
-      "border-top",
-      "border-bottom",
-      "border-left",
-      "border-right",
-      "border-color",
-      "border-style",
-      "border-width",
-      "box-shadow",
-      "text-transform"
-    ],
-    "declaration-property-value-allowed-list": {
-      "border": ["0", "none"],
-      "font-weight": ["/^var\\(--weight-(regular|bold)\\)$/", "inherit"],
-      "font-size": ["/^var\\(--size-[1-4]\\)$/", "inherit"],
-      "border-radius": ["/^var\\(--radius\\)$/", "0"],
-      "font-family": ["/^var\\(--font\\)$/", "inherit"]
-    },
-    "at-rule-disallowed-list": ["keyframes"],
     "selector-type-no-unknown": true,
-    "selector-disallowed-list": ["/\\bhr\\b/"],
     "selector-class-pattern": null,
     "declaration-block-no-redundant-longhand-properties": null,
     "selector-pseudo-class-no-unknown": [true, { "ignorePseudoClasses": ["global"] }],

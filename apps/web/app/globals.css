@@ -9,10 +9,12 @@
 html,
 body {
   height: 100%;
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
 }
 
 body {
-  background: var(--canvas);
+  background: var(--surface-subtle);
   color: var(--neutral-900);
   font-family: var(--font);
   font-size: var(--size-2);
@@ -29,27 +31,32 @@ textarea {
 }
 
 :focus-visible {
-  outline: 2px solid var(--green-700);
+  outline: 2px solid var(--green-500);
   outline-offset: 2px;
 }
 
 .tombol {
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  border: 0;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--neutral-200);
   border-radius: var(--radius);
-  background: var(--neutral-100);
+  background: var(--surface-elevated);
   color: var(--neutral-900);
-  font-size: var(--size-2);
-  line-height: var(--lh-2);
+  font-size: var(--size-1);
+  line-height: var(--lh-1);
+  font-weight: var(--weight-medium);
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: var(--shadow-sm);
+  transition: background var(--ease), border-color var(--ease), color var(--ease), box-shadow var(--ease);
 }
 
-.tombol-utama,
-.tombol[aria-pressed="true"] {
-  background: var(--green-700);
-  color: var(--canvas);
-  font-weight: var(--weight-bold);
+.tombol:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .tombol-ikon {
@@ -59,32 +66,96 @@ textarea {
 }
 
 .pilihan {
-  display: flex;
-  gap: var(--space-1);
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface-subtle);
+  border-radius: var(--radius);
+  border: 1px solid var(--neutral-200);
+}
+
+.pilihan .tombol {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--neutral-500);
+  box-shadow: none;
+  border-radius: var(--radius-sm);
+  font-size: var(--size-0);
+}
+
+.tombol-utama,
+.tombol.utama,
+.tombol[aria-pressed="true"] {
+  background: var(--green-700);
+  border-color: var(--green-700);
+  color: var(--text-on-accent);
+  font-weight: var(--weight-bold);
+}
+
+.pilihan .tombol[aria-pressed="true"] {
+  background: var(--surface-elevated);
+  color: var(--green-500);
+  border-color: var(--neutral-300);
+  box-shadow: var(--shadow-sm);
+}
+
+.tombol:hover:not(:disabled) {
+  background: var(--neutral-100);
+  border-color: var(--neutral-300);
+}
+
+.pilihan .tombol:hover:not(:disabled) {
+  background: var(--neutral-100);
+  color: var(--neutral-900);
+  border-color: transparent;
+}
+
+.tombol-utama:hover:not(:disabled),
+.tombol.utama:hover:not(:disabled),
+.tombol[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--green-600);
+  border-color: var(--green-600);
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 6px;
 }
 
 .field label {
   font-size: var(--size-1);
   line-height: var(--lh-1);
+  font-weight: var(--weight-semibold);
+  color: var(--neutral-900);
 }
 
 .field input,
-.field select {
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  border: 0;
+.field select,
+.field textarea {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--neutral-200);
   border-radius: var(--radius);
-  background: var(--neutral-100);
+  background: var(--surface-subtle);
+  color: var(--neutral-900);
+  transition: border-color var(--ease), box-shadow var(--ease);
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  border-color: var(--green-500);
+  box-shadow: 0 0 0 3px var(--green-100);
+  outline: none;
 }
 
 .sekunder {
   color: var(--neutral-500);
+  font-size: var(--size-1);
 }
 
 .tabel {
@@ -95,16 +166,24 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
-.tabel th,
-.tabel td {
-  padding: var(--space-2);
+.tabel th {
+  padding: 10px var(--space-2);
   text-align: left;
+  color: var(--neutral-500);
+  font-weight: var(--weight-semibold);
+  border-bottom: 1px solid var(--neutral-200);
+}
+
+.tabel td {
+  padding: 10px var(--space-2);
+  text-align: left;
+  border-bottom: 1px solid var(--neutral-100);
 }
 
 .tabel .angka {
   text-align: right;
 }
 
-.tabel tbody tr:nth-child(even) {
+.tabel tbody tr:hover {
   background: var(--neutral-100);
 }

@@ -1,5 +1,5 @@
-import { InputLahan } from "@/components/peta/InputLahan";
+import { StartStudio } from "@/components/peta/StartStudio";
 
-export default function Beranda() {
-  return <InputLahan />;
+export default function HalamanAwal() {
+  return <StartStudio />;
 }

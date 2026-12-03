@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import re
 from collections import deque
+from collections.abc import Iterator
 from datetime import datetime, timedelta
 from typing import Literal
 
@@ -257,6 +258,122 @@ def giliran(lahan_id: str, masuk: Masuk, model: ModelChat | None = None) -> Bala
     )  # fmt: skip
     _simpan(p, "asisten", b.balasan, dipanggil, b.skenario_id)
     return b
+
+
+def giliran_stream(
+    lahan_id: str, masuk: Masuk, model: ModelChat | None = None
+) -> Iterator[tuple[str, str | Balasan]]:
+    """Streaming SSE satu giliran chat: yield ('delta', potongan_teks) lalu ('done', Balasan)."""
+    if lahan_id not in store.LAHAN:
+        raise ValueError("Lahan tidak ditemukan.")
+    sk = store.SKENARIO.get(masuk.skenario_id)
+    if sk is None or sk.lahan_id != lahan_id:
+        raise ValueError("Skenario tidak ditemukan.")
+    p = PERCAKAPAN.setdefault(lahan_id, Percakapan())
+    pakai = model or pilih_model(p)
+
+    # Bila ada konfirmasi tertunda atau bukan ModelGemini, jalankan giliran biasa lalu stream potongan.
+    if p.tertunda is not None or not isinstance(pakai, gemini.ModelGemini):
+        b = giliran(lahan_id, masuk, model=pakai)
+        yield ("delta", b.balasan)
+        yield ("done", b)
+        return
+
+    ctx = tools.Konteks(
+        lahan_id=lahan_id,
+        skenario_id=sk.id,
+        minggu=masuk.minggu,
+        terpilih=[k for k in masuk.terpilih if re.fullmatch(r"B\d{2,}-\d+", k)],
+    )
+    _simpan(p, "user", masuk.pesan, [], ctx.skenario_id)
+    konten = _riwayat(p)
+    konten.append(
+        Konten(
+            peran="user",
+            teks=f"[Konteks] {konteks_teks(ctx)}\n[Pesan] {masuk.pesan}",
+            minggu=masuk.minggu,
+        )
+    )
+
+    sorot: list[str] = []
+    saran: list[str] = []
+    dipanggil: list[str] = []
+    teks: str | None = None
+    sudah_kirim_delta = False
+
+    for _ in range(MAKS_PUTARAN_TOOL):
+        try:
+            p.panggilan_gemini.append(store.sekarang())
+            keluar = None
+            for tipe, isi in pakai.giliran_stream(SISTEM, konten, tools.DEFINISI):
+                if tipe == "delta":
+                    sudah_kirim_delta = True
+                    yield ("delta", str(isi))
+                elif tipe == "done":
+                    keluar = isi
+            if keluar is None:
+                break
+        except Exception:
+            log.exception("Streaming Gemini gagal, memakai model aturan")
+            fallback = aturan.ModelAturan()
+            # Hapus pesan user duplikat lalu jalankan lewat giliran standar
+            if p.pesan and p.pesan[-1].peran == "user":
+                p.pesan.pop()
+            b = giliran(lahan_id, masuk, model=fallback)
+            if not sudah_kirim_delta:
+                yield ("delta", b.balasan)
+            yield ("done", b)
+            return
+
+        if not keluar.panggilan:
+            teks = keluar.teks
+            break
+        konten.append(
+            Konten(
+                peran="model", teks=keluar.teks, panggilan=keluar.panggilan, mentah=keluar.mentah
+            )
+        )
+        for pg in keluar.panggilan:
+            h = tools.jalankan(pg.nama, pg.args, ctx)
+            dipanggil.append(h.nama)
+            sorot = h.sorot or sorot
+            saran = h.saran or saran
+            if h.konfirmasi is not None:
+                p.tertunda = h.konfirmasi
+                b = Balasan(
+                    balasan=h.konfirmasi.pertanyaan,
+                    skenario_id=ctx.skenario_id,
+                    sorot=h.konfirmasi.sorot,
+                    saran=["Ya, terapkan", "Batal"],
+                    konfirmasi=True,
+                    model=pakai.nama,
+                    tool=dipanggil,
+                )
+                _simpan(p, "asisten", b.balasan, dipanggil, b.skenario_id)
+                yield ("delta", b.balasan)
+                yield ("done", b)
+                return
+            if h.skenario_baru:
+                ctx.skenario_id = h.skenario_baru
+            konten.append(Konten(peran="tool", nama_tool=h.nama, teks=h.teks, data=h.data))
+
+    if not teks:
+        teks = (
+            "Maaf, saya belum bisa menyelesaikan permintaan itu. Coba sebutkan dengan lebih rinci."
+        )
+        if not sudah_kirim_delta:
+            yield ("delta", teks)
+    b = Balasan(
+        balasan=teks,
+        skenario_id=ctx.skenario_id,
+        sorot=sorot,
+        saran=saran or saran_umum(ctx),
+        konfirmasi=False,
+        model=pakai.nama,
+        tool=dipanggil,
+    )
+    _simpan(p, "asisten", b.balasan, dipanggil, b.skenario_id)
+    yield ("done", b)
 
 
 def _riwayat(p: Percakapan) -> list[Konten]:

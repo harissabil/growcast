@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from app import geo, store
@@ -48,7 +48,11 @@ def _keluar(lh: store.Lahan) -> LahanKeluar:
 
 
 @router.post("", response_model=LahanKeluar)
-def simpan_lahan(body: LahanMasuk) -> LahanKeluar:
+def simpan_lahan(
+    body: LahanMasuk,
+    x_session_id: str | None = Header(default=None),
+    x_user_id: str | None = Header(default=None),
+) -> LahanKeluar:
     kesalahan = geo.validasi(body.batas)
     if kesalahan:
         raise HTTPException(status_code=422, detail=kesalahan[0])
@@ -57,15 +61,79 @@ def simpan_lahan(body: LahanMasuk) -> LahanKeluar:
         nama=body.nama,
         batas=body.batas,
         lokal=geo.ke_lokal(body.batas),
+        session_id=x_session_id,
+        user_id=x_user_id,
         dibuat=store.sekarang(),
     )
-    store.LAHAN[lh.id] = lh
+    store.simpan_lahan(lh)
     return _keluar(lh)
 
 
 @router.get("", response_model=list[LahanKeluar])
-def daftar_lahan() -> list[LahanKeluar]:
-    return [_keluar(lh) for lh in store.LAHAN.values()]
+def daftar_lahan(
+    x_session_id: str | None = Header(default=None),
+    x_user_id: str | None = Header(default=None),
+) -> list[LahanKeluar]:
+    hasil = []
+    for lh in store.LAHAN.values():
+        if (
+            x_user_id
+            and lh.user_id == x_user_id
+            or x_session_id
+            and lh.session_id == x_session_id
+            or not x_user_id
+            and not x_session_id
+        ):
+            hasil.append(_keluar(lh))
+    return hasil
+
+
+@router.post("/demo", response_model=LahanKeluar)
+def buat_lahan_demo(
+    x_session_id: str | None = Header(default=None),
+    x_user_id: str | None = Header(default=None),
+) -> LahanKeluar:
+    """Buat atau buka proyek lahan demo nyata (Cianjur 0,61 ha) lengkap dengan skenario awal."""
+    nama_demo = "Kebun Demo Cianjur"
+    for lh in store.LAHAN.values():
+        if lh.nama == nama_demo and lh.skenario_aktif:
+            return _keluar(lh)
+    batas = [
+        (107.0, -6.76),
+        (107.00072, -6.76004),
+        (107.00068, -6.76066),
+        (107.0003, -6.76078),
+        (106.99996, -6.7606),
+    ]
+    lh = store.Lahan(
+        id=store.id_baru(),
+        nama=nama_demo,
+        batas=batas,
+        lokal=geo.ke_lokal(batas),
+        lingkungan=Lingkungan(
+            suhu_bulanan_c=[21.2, 21.3, 21.6, 21.8, 21.7, 21.2, 20.8, 20.9, 21.4, 21.8, 21.6, 21.3],
+            hujan_bulanan_mm=[280, 260, 240, 190, 130, 85, 65, 70, 110, 180, 250, 290],
+            tinggi_m=1150.0,
+            ph=6.1,
+            lereng_pct=4.2,
+            arah_lereng_deg=145.0,
+            drainase=0.82,
+        ),
+        zona=[Zona(jenis="genangan", pusat=(-14.0, -16.0), r=5.0)],
+        session_id=x_session_id,
+        user_id=x_user_id,
+        dibuat=store.sekarang(),
+    )
+    store.simpan_lahan(lh)
+    sk = buat_skenario(
+        lh,
+        "Skenario awal",
+        Parameter(modal=50_000_000, harga_sewa_ha_tahun=15_000_000),
+        Template.bedengan_mulsa,
+    )
+    lh.skenario_aktif = sk.id
+    store.simpan_lahan(lh)
+    return _keluar(lh)
 
 
 @router.post("/{lahan_id}/skenario", response_model=SkenarioRingkas)
@@ -77,6 +145,7 @@ def skenario_baru(lahan_id: str, body: SkenarioMasuk) -> SkenarioRingkas:
         lh.zona = body.zona
     sk = buat_skenario(lh, body.nama, body.parameter, body.template)
     lh.skenario_aktif = sk.id
+    store.simpan_lahan(lh)
     return sk
 
 
@@ -88,6 +157,10 @@ class LingkunganKeluar(BaseModel):
     suhu_bulanan_c: list[float]
     hujan_bulanan_mm: list[float]
     hujan_tahunan_mm: float
+    ph: float | None = None
+    drainase: float | None = None
+    c_organik_g_kg: float | None = None
+    tekstur_tanah: str | None = None
     sumber: list[str]
     belum_tersedia: list[str]
 
@@ -110,11 +183,16 @@ def jalankan_pengayaan(lahan_id: str, paksa: bool = False) -> LingkunganKeluar:
         ) from e
     lh.pengayaan = h
     lh.lingkungan = h.lingkungan()
+    store.simpan_lahan(lh)
     return LingkunganKeluar(
         **h.kemiringan.model_dump(),
         suhu_bulanan_c=h.iklim.suhu_bulanan_c,
         hujan_bulanan_mm=h.iklim.hujan_bulanan_mm,
         hujan_tahunan_mm=h.iklim.hujan_tahunan_mm,
+        ph=h.tanah.ph if h.tanah else None,
+        drainase=h.tanah.drainase if h.tanah else None,
+        c_organik_g_kg=h.tanah.c_organik_g_kg if h.tanah else None,
+        tekstur_tanah=h.tanah.tekstur if h.tanah else None,
         sumber=h.sumber,
         belum_tersedia=h.belum_tersedia,
     )

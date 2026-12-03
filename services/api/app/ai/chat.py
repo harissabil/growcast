@@ -343,7 +343,11 @@ def giliran(lahan_id: str, masuk: Masuk, model: ModelChat | None = None) -> Bala
 def giliran_stream(
     lahan_id: str, masuk: Masuk, model: ModelChat | None = None
 ) -> Iterator[tuple[str, str | Balasan]]:
-    """Streaming SSE satu giliran chat: yield ('delta', potongan_teks) lalu ('done', Balasan)."""
+    """Streaming SSE satu giliran chat.
+
+    Yield ('delta', potongan_teks), ('reset', '') bila teks yang sudah dikirim harus dihapus
+    (model ternyata memanggil tool), lalu ('done', Balasan) yang berisi jawaban akhir.
+    """
     if lahan_id not in store.LAHAN:
         raise ValueError("Lahan tidak ditemukan.")
     sk = store.SKENARIO.get(masuk.skenario_id)
@@ -383,12 +387,13 @@ def giliran_stream(
     sudah_kirim_delta = False
 
     for _ in range(MAKS_PUTARAN_TOOL):
+        delta_putaran = False
         try:
             p.panggilan_gemini.append(store.sekarang())
             keluar = None
             for tipe, isi in pakai.giliran_stream(SISTEM, konten, tools.DEFINISI):
                 if tipe == "delta":
-                    sudah_kirim_delta = True
+                    sudah_kirim_delta = delta_putaran = True
                     yield ("delta", str(isi))
                 elif tipe == "done":
                     keluar = isi
@@ -401,14 +406,19 @@ def giliran_stream(
             if p.pesan and p.pesan[-1].peran == "user":
                 p.pesan.pop()
             b = giliran(lahan_id, masuk, model=fallback)
-            if not sudah_kirim_delta:
-                yield ("delta", b.balasan)
+            if sudah_kirim_delta:
+                yield ("reset", "")
+            yield ("delta", b.balasan)
             yield ("done", b)
             return
 
         if not keluar.panggilan:
             teks = bersihkan(keluar.teks or "")
             break
+        # Teks yang ditulis model sebelum memanggil tool (misalnya "baik, saya ganti...") bukan
+        # jawaban akhir dan bisa bertentangan dengan hasil tool. Frontend diminta menghapusnya.
+        if delta_putaran:
+            yield ("reset", "")
         konten.append(
             Konten(
                 peran="model", teks=keluar.teks, panggilan=keluar.panggilan, mentah=keluar.mentah
@@ -431,8 +441,8 @@ def giliran_stream(
         teks = (
             "Maaf, saya belum bisa menyelesaikan permintaan itu. Coba sebutkan dengan lebih rinci."
         )
-        if not sudah_kirim_delta:
-            yield ("delta", teks)
+        yield ("reset", "")
+        yield ("delta", teks)
     b = Balasan(
         balasan=teks,
         skenario_id=ctx.skenario_id,

@@ -336,3 +336,57 @@ def test_model_tidak_bisa_memaksa_komoditas_tidak_cocok(client, lahan):
 )
 def test_persetujuan_polos(pesan, harapan):
     assert chat.setuju(pesan) is harapan
+
+
+class GeminiStreamPalsu(gemini.ModelGemini):
+    """Model stream yang menulis kalimat dulu lalu memanggil tool pengubah."""
+
+    def __init__(self, kode: str, komoditas: str) -> None:  # tanpa klien Vertex
+        self.kode = kode
+        self.komoditas = komoditas
+
+    def giliran_stream(self, sistem: str, konten: list[Konten], tools: list[dict[str, Any]]):  # type: ignore[override]
+        yield ("delta", "Baik, saya ganti sekarang.")
+        yield (
+            "done",
+            KeluaranModel(
+                teks="Baik, saya ganti sekarang.",
+                panggilan=[
+                    PanggilanTool(
+                        nama="ganti_komoditas",
+                        args={"kode": [self.kode], "komoditas": self.komoditas},
+                    )
+                ],
+            ),
+        )
+
+
+def test_stream_menghapus_teks_sebelum_tool(client, lahan):
+    lid, sid = lahan
+    kode, tujuan = _bedengan_dan_pengganti(sid)
+    keluaran = list(
+        chat.giliran_stream(
+            lid,
+            chat.Masuk(pesan=f"apakah {kode} bisa diganti {tujuan}?", skenario_id=sid),
+            model=GeminiStreamPalsu(kode, tujuan),
+        )
+    )
+    jenis = [t for t, _ in keluaran]
+    # Teks awal dikirim, lalu dihapus sebelum konfirmasi tampil.
+    assert jenis[0] == "delta" and "reset" in jenis
+    assert jenis.index("reset") < len(jenis) - 2
+    akhir = keluaran[-1][1]
+    assert isinstance(akhir, chat.Balasan) and akhir.konfirmasi
+    assert "Baik, saya ganti" not in akhir.balasan
+
+
+def test_sse_reset_dikirim(client, lahan, monkeypatch):
+    lid, sid = lahan
+    kode, tujuan = _bedengan_dan_pengganti(sid)
+    monkeypatch.setattr(chat, "pilih_model", lambda p: GeminiStreamPalsu(kode, tujuan))
+    r = client.post(
+        f"/lahan/{lid}/chat/stream",
+        json={"pesan": f"bisakah {kode} ditanami {tujuan}?", "skenario_id": sid},
+    )
+    assert r.status_code == 200
+    assert "event: reset" in r.text and "event: done" in r.text

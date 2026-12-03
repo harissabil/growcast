@@ -227,16 +227,26 @@ class ModelGegabah:
             panggilan=[
                 PanggilanTool(
                     nama="ganti_komoditas",
-                    args={"kode": [self.kode], "komoditas": self.komoditas, "paksa": True},
+                    args={
+                        "kode": [self.kode],
+                        "komoditas": self.komoditas,
+                        "paksa": True,
+                    },  # diabaikan
                 )
             ]
         )
 
 
-def _bedengan_dan_pengganti(sid: str) -> tuple[str, str]:
+def _bedengan_dan_pengganti(sid: str, cocok: bool = True) -> tuple[str, str]:
+    """Bedengan pertama dan komoditas pengganti yang lolos (atau tidak lolos) kesesuaian."""
     sk = store.SKENARIO[sid]
     kode = sk.hasil.tata_letak.bedengan[0].kode
-    tujuan = "umbi_c" if sk.hasil.alokasi.alokasi.get(kode) == "daun_a" else "daun_a"
+    kat = store.komoditas()
+    tujuan = next(
+        c
+        for c, h in sk.hasil.kesesuaian.items()
+        if h.lolos == cocok and kat[c].bisa_dipilih and c != sk.hasil.alokasi.alokasi.get(kode)
+    )
     return kode, tujuan
 
 
@@ -299,3 +309,30 @@ def test_jendela_riwayat_dimulai_dari_user():
 def test_penanda_internal_dibuang():
     teks = "Kubis cocok.\n[Catatan sistem] tool dipanggil: x.\n[Konteks] Lahan A"
     assert chat.bersihkan(teks) == "Kubis cocok."
+
+
+def test_model_tidak_bisa_memaksa_komoditas_tidak_cocok(client, lahan):
+    lid, sid = lahan
+    kode, tujuan = _bedengan_dan_pengganti(sid, cocok=False)
+    b = chat.giliran(
+        lid,
+        chat.Masuk(pesan=f"ganti {kode} dengan {tujuan}", skenario_id=sid),
+        model=ModelGegabah(kode, tujuan),
+    )
+    # paksa=true dari model diabaikan: peringatan kesesuaian tetap muncul.
+    assert b.konfirmasi and "di bawah 0,4" in b.balasan and b.skenario_id == sid
+
+
+@pytest.mark.parametrize(
+    ("pesan", "harapan"),
+    [
+        ("ya", True),
+        ("Ya, terapkan", True),
+        ("oke terapkan saja", True),
+        ("ya tapi hanya baris 3", False),
+        ("ya ganti semua kentang dengan kubis", False),
+        ("tanaman lain apa yang cocok?", False),
+    ],
+)
+def test_persetujuan_polos(pesan, harapan):
+    assert chat.setuju(pesan) is harapan

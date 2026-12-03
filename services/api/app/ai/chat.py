@@ -44,6 +44,7 @@ Cara kerja:
 
 SETUJU = re.compile(r"^(ya|iya|y|ok|oke|okay|setuju|lanjut|lanjutkan|terapkan|boleh|gas)\b", re.I)
 TOLAK = re.compile(r"^(tidak|tdk|batal|jangan|gak|nggak|enggak|ga)\b", re.I)
+BERSYARAT = re.compile(r"\b(tapi|tetapi|kecuali|hanya|cuma|selain|ganti|ubah)\b", re.I)
 # Pesan berbentuk pertanyaan atau permintaan informasi. Tool pengubah yang dipanggil untuk
 # pesan seperti ini selalu ditahan sebagai konfirmasi, tidak langsung diterapkan.
 TANYA = re.compile(
@@ -193,6 +194,12 @@ def bersihkan(teks: str) -> str:
     return _PENANDA.sub("", teks).strip()
 
 
+def setuju(pesan: str) -> bool:
+    """Persetujuan polos saja. "Ya, tapi hanya baris 3" adalah permintaan baru, bukan persetujuan."""
+    t = pesan.strip()
+    return bool(SETUJU.match(t)) and len(t.split()) <= 4 and not BERSYARAT.search(t)
+
+
 def bertanya(pesan: str) -> bool:
     return bool(TANYA.search(pesan.strip()))
 
@@ -242,7 +249,7 @@ def giliran(lahan_id: str, masuk: Masuk, model: ModelChat | None = None) -> Bala
     # Jawaban atas konfirmasi yang tertunda.
     if p.tertunda is not None:
         tunda, p.tertunda = p.tertunda, None
-        if SETUJU.match(masuk.pesan.strip()):
+        if setuju(masuk.pesan):
             if tunda.skenario_id:
                 sid = tunda.skenario_id
                 ringkas = tunda.pertanyaan.rsplit(" Terapkan", 1)[0]

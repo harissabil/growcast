@@ -118,10 +118,10 @@ DEFINISI: list[dict[str, Any]] = [
         "description": (
             "MENGUBAH skenario: ganti komoditas di bedengan tertentu, bedengan yang diubah menjadi terkunci. "
             "Panggil hanya bila user memerintahkan penggantian dengan komoditas tujuan yang jelas. "
-            "Jangan isi paksa=true kecuali user sudah menyetujui peringatan kesesuaian."
+            "Komoditas dengan skor kesesuaian rendah otomatis meminta persetujuan user."
         ),
         "parameters": _obj(
-            {**_SELEKSI, "komoditas": {"type": "string"}, "paksa": {"type": "boolean"}},
+            {**_SELEKSI, "komoditas": {"type": "string"}},
             ["komoditas"],
         ),
     },
@@ -434,7 +434,8 @@ def t_ganti_komoditas(args: dict[str, Any], ctx: Konteks, dikonfirmasi: bool) ->
     kode = pilih(args, ctx)
     sk = _sk(ctx)
     ks = sk.hasil.kesesuaian.get(k.id)
-    paksa = bool(args.get("paksa")) or dikonfirmasi
+    # Model tidak bisa memaksa sendiri: peringatan kesesuaian hanya dilewati setelah user setuju.
+    paksa = dikonfirmasi
     if ks is not None and ks.skor is not None and ks.skor < kesesuaian.AMBANG and not paksa:
         pembatas = kesesuaian.NAMA_FAKTOR.get(ks.faktor_pembatas or "", ks.faktor_pembatas)
         return HasilTool(

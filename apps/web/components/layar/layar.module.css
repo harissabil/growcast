@@ -38,12 +38,14 @@
   align-items: center;
   gap: 8px;
   pointer-events: none;
-  max-width: calc(100% - 260px);
+  max-width: calc(100% - 330px);
 }
 
 .hudChip,
-.hudControls {
+.hudControls,
+.hudAksi {
   pointer-events: auto;
+  min-height: 46px;
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -104,8 +106,25 @@
   top: 14px;
   right: 14px;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-end;
   gap: 8px;
+}
+
+/* Tombol aksi kanan: kolom sama lebar, tinggi sama dengan isi chip kiri. */
+.hudAksi {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+  padding: 5px;
+}
+
+.hudAksi > :global(.tombol) {
+  min-height: 34px;
+  min-width: 132px;
+  padding: 0 14px;
+  white-space: nowrap;
 }
 
 .galatTag {
@@ -172,24 +191,31 @@
 .timelineDock {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding-top: 6px;
   border-top: 1px solid var(--neutral-200);
 }
 
-.timelineDock > :global(.tombol) {
-  min-width: 28px;
-  min-height: 28px;
+.kontrolMinggu {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kontrolMinggu > :global(.tombol) {
+  min-width: 32px;
+  min-height: 32px;
   padding: 0;
   font-size: var(--size-2);
   border-radius: var(--radius-sm);
 }
 
-.sliderWrap {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.kontrolMinggu > .tombolPutar {
+  min-width: 88px;
+  padding: 0 12px;
+  font-size: var(--size-0);
 }
 
 .sliderLabel {
@@ -203,7 +229,8 @@
   color: var(--neutral-900);
 }
 
-.sliderWrap input[type="range"] {
+.kontrolMinggu input[type="range"] {
+  min-width: 0;
   flex: 1;
   accent-color: var(--green-500);
   cursor: pointer;
@@ -269,20 +296,144 @@
   font-weight: var(--weight-semibold);
 }
 
+/* HP: panel tidak lagi melayang di atas kanvas. Urutan: judul, aksi, kanvas 3D, dock minggu
+   dan angka ringkasan, detail bedengan, lalu chat. Semua target sentuh minimal 44 px. */
 @media (width < 768px) {
-  .layar {
+  .layar,
+  .layarPenuh {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 65dvh auto;
+    grid-template-rows: auto;
     height: auto;
+    min-height: 100dvh;
     overflow: visible;
   }
 
   .viewport {
-    height: 65dvh;
+    height: auto;
+    overflow: visible;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 12px 14px;
+  }
+
+  .hudTopLeft,
+  .hudTopRight,
+  .hudBottom,
+  .detail {
+    position: static;
+    max-width: none;
+    width: auto;
+    margin: 0;
+  }
+
+  .hudTopLeft {
+    order: 1;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hudChip {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .namaLahan {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .luasTag {
+    white-space: nowrap;
+  }
+
+  /* Tiap kelompok pilihan satu baris penuh, tombol di dalamnya sama lebar. */
+  .hudControls {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 6px;
+  }
+
+  .hudControls > :global(.pilihan) {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+
+  .hudControls > :global(.pilihan) > :global(.tombol) {
+    flex: 1;
+    min-height: 40px;
+  }
+
+  .selectMini {
+    min-height: 40px;
+  }
+
+  .hudTopRight {
+    order: 2;
+    align-items: stretch;
+  }
+
+  .hudAksi {
+    min-height: 0;
+  }
+
+  .hudAksi > :global(.tombol) {
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  .scene {
+    order: 3;
+    position: relative;
+    inset: auto;
+    height: 52dvh;
+    min-height: 280px;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  .detail {
+    order: 4;
+    max-height: none;
+  }
+
+  .hudBottom {
+    order: 5;
+    padding: 12px;
+  }
+
+  /* Dock minggu di atas angka ringkasan supaya kontrol simulasi dekat dengan kanvas. */
+  .timelineDock {
+    order: -1;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding-top: 0;
+    padding-bottom: 10px;
+    border-top: none;
+    border-bottom: 1px solid var(--neutral-200);
+  }
+
+  .kontrolMinggu > :global(.tombol) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .kontrolMinggu > .tombolPutar {
+    min-width: 96px;
+  }
+
+  .rincianSheet {
+    position: fixed;
+    z-index: 50;
+    inset: 0;
+    border-radius: 0;
   }
 
   .chat {
-    height: 70dvh;
+    height: 72dvh;
     border-left: none;
     border-top: 1px solid var(--neutral-200);
   }

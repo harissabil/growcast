@@ -4,8 +4,6 @@ Geospatial 3D land feasibility and crop planning simulator for idle agricultural
 
 Landowners trace a parcel boundary on satellite imagery (or enter WGS84 coordinates), optionally upload field photos for structured Vision AI obstacle extraction, and inspect a 52-week interactive 3D planting simulation backed by a deterministic Python optimization and risk engine.
 
-**Live instance:** https://43.133.133.39.sslip.io
-
 ## Core Design Invariants
 
 - **Deterministic numeric engine:** LLMs never compute financial, agronomic, or spatial numbers. Every figure returned in the UI, PDF report, or chat response is produced by pure functions in `services/api/app/sim` with traceable formulas and data sources.

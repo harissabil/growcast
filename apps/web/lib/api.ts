@@ -325,6 +325,8 @@ export const api = {
   aksi: (id: string, body: Record<string, unknown>) =>
     minta<{ skenario: SkenarioRingkas }>(`/skenario/${id}/aksi`, kirim(body)),
   daftarLahan: () => minta<Lahan[]>("/lahan"),
+  hapusLahan: (id: string) =>
+    minta<{ dihapus: boolean; foto: number }>(`/lahan/${id}`, { method: "DELETE" }),
   buatDemo: () => minta<Lahan>("/lahan/demo", kirim({})),
   unggahFoto: (
     lahanId: string,

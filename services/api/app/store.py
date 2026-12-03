@@ -135,6 +135,28 @@ def hapus_temuan(tid: str) -> None:
     db.hapus_temuan_db(tid)
 
 
+def hapus_lahan(lahan_id: str) -> int:
+    """Hapus lahan beserta skenario, foto (termasuk berkas di storage), dan temuan (FR-1004).
+
+    Mengembalikan jumlah foto yang dihapus.
+    """
+    from app import db, storage
+
+    foto_ids = [fid for fid, f in FOTO.items() if f.lahan_id == lahan_id]
+    for fid in foto_ids:
+        foto = FOTO.pop(fid)
+        FOTO_BYTES.pop(fid, None)
+        if foto.object_key:
+            storage.hapus_objek(foto.object_key)
+    for tid in [tid for tid, t in TEMUAN.items() if t.lahan_id == lahan_id]:
+        TEMUAN.pop(tid, None)
+    for sid in [sid for sid, s in SKENARIO.items() if s.lahan_id == lahan_id]:
+        SKENARIO.pop(sid, None)
+    LAHAN.pop(lahan_id, None)
+    db.hapus_lahan_db(lahan_id)
+    return len(foto_ids)
+
+
 def inisialisasi_db() -> bool:
     """Pastikan skema Neon Postgres ada dan muat data yang tersimpan ke cache memori."""
     from app import db

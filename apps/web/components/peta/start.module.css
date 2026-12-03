@@ -206,8 +206,14 @@
   border-bottom: 0;
 }
 
+.projectRow {
+  display: flex;
+  align-items: stretch;
+}
+
 .projectItem {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -217,6 +223,21 @@
   cursor: pointer;
   text-align: left;
   transition: background var(--ease);
+}
+
+.projectDelete {
+  min-width: 44px;
+  padding: 0 14px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-size: var(--size-0);
+  color: var(--neutral-500);
+}
+
+.projectDelete:hover {
+  background: var(--neutral-100);
+  color: var(--neutral-900);
 }
 
 .projectItem:hover {

@@ -81,6 +81,19 @@ export function StartStudio() {
       .finally(() => setMemuatProyek(false));
   }, []);
 
+  const hapusProyek = async (l: Lahan) => {
+    if (!window.confirm(`Hapus proyek "${l.nama}" beserta semua skenario dan fotonya? Tindakan ini tidak bisa dibatalkan.`)) {
+      return;
+    }
+    setGalat(null);
+    try {
+      await api.hapusLahan(l.id);
+      setProyek((prev) => prev.filter((x) => x.id !== l.id));
+    } catch (e) {
+      setGalat((e as Error).message);
+    }
+  };
+
   const bukaDemo = async () => {
     setMembukaDemo(true);
     setGalat(null);
@@ -266,7 +279,7 @@ export function StartStudio() {
               ) : (
                 <ul className={css.projectList}>
                   {proyek.map((l) => (
-                    <li key={l.id}>
+                    <li key={l.id} className={css.projectRow}>
                       <button
                         type="button"
                         className={css.projectItem}
@@ -276,6 +289,14 @@ export function StartStudio() {
                         <span className={css.projectMeta}>
                           {luasM2(l.luas_m2)} · {luasHa(l.luas_m2)}
                         </span>
+                      </button>
+                      <button
+                        type="button"
+                        className={css.projectDelete}
+                        aria-label={`Hapus proyek ${l.nama}`}
+                        onClick={() => void hapusProyek(l)}
+                      >
+                        Hapus
                       </button>
                     </li>
                   ))}

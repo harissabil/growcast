@@ -86,6 +86,41 @@ def test_alur_unggah_analisis_konfirmasi_foto() -> None:
     assert r_del.json()["dihapus"] is True
 
 
+def test_hapus_lahan_menghapus_foto_skenario_dan_temuan() -> None:
+    from app import store
+
+    klien = TestClient(app)
+    batas = [
+        [107.0000, -6.7600],
+        [107.0008, -6.7600],
+        [107.0008, -6.7607],
+        [107.0000, -6.7607],
+    ]
+    sesi = {"X-Session-Id": "anon_uji_hapus"}
+    lahan_id = klien.post(
+        "/lahan", json={"nama": "Hapus Saya", "batas": batas}, headers=sesi
+    ).json()["id"]
+    foto = klien.post(
+        f"/lahan/{lahan_id}/foto",
+        json={"data_url": _buat_jpeg_data_url(), "nama_berkas": "a.jpg", "label": "Sisi utara"},
+        headers=sesi,
+    ).json()
+    klien.post(f"/foto/{foto['id']}/analisis")
+
+    # Sesi lain tidak boleh menghapus
+    r_asing = klien.delete(f"/lahan/{lahan_id}", headers={"X-Session-Id": "anon_lain"})
+    assert r_asing.status_code == 403
+    assert lahan_id in store.LAHAN
+
+    r = klien.delete(f"/lahan/{lahan_id}", headers=sesi)
+    assert r.status_code == 200
+    assert r.json() == {"dihapus": True, "foto": 1}
+    assert lahan_id not in store.LAHAN
+    assert foto["id"] not in store.FOTO
+    assert not [t for t in store.TEMUAN.values() if t.lahan_id == lahan_id]
+    assert klien.get(f"/lahan/{lahan_id}").status_code == 404
+
+
 def test_temuan_foto_masuk_ke_scene_spec_sesuai_jenis() -> None:
     from app import store
     from app.models.sim import Zona

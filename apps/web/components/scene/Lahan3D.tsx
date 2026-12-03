@@ -107,10 +107,23 @@ function Tanah({ spec, tampilan }: { spec: SceneSpec; tampilan: Tampilan }) {
     return g;
   }, [spec]);
   const tekstur = useMemo(() => (tampilan === "realistis" ? teksturTanah() : null), [tampilan]);
+  const warnaTutupan = useMemo(() => {
+    const t = spec.tutupan_awal?.toLowerCase();
+    if (t === "rumput" || t === "alang-alang" || t === "semak" || t === "kebun") return "#b9c7a4";
+    if (t === "bekas sawah") return "#a89d8b";
+    return "#ffffff";
+  }, [spec.tutupan_awal]);
   return (
     <mesh geometry={geometri} receiveShadow>
       {tekstur ? (
-        <meshStandardMaterial map={tekstur} bumpMap={tekstur} bumpScale={1.5} roughness={0.97} side={THREE.DoubleSide} />
+        <meshStandardMaterial
+          map={tekstur}
+          bumpMap={tekstur}
+          bumpScale={1.5}
+          color={warnaTutupan}
+          roughness={0.97}
+          side={THREE.DoubleSide}
+        />
       ) : (
         <meshStandardMaterial color={token("--neutral-100")} side={THREE.DoubleSide} />
       )}
@@ -457,10 +470,61 @@ function Objek({ spec, tampilan }: { spec: SceneSpec; tampilan: Tampilan }) {
     <>
       {spec.objek.map((o, i) => {
         const [x, z] = keThree(o.pos[0], o.pos[1]);
-        const h = o.tinggi_m ?? 6;
+        const jenis = o.jenis.toLowerCase();
+        const h = o.tinggi_m ?? (jenis === "batu" ? 1.4 : jenis === "sumur" ? 0.9 : jenis === "bangunan" ? 3.5 : 6);
         const y = tinggiDi(spec.terrain, o.pos[0], o.pos[1]);
+
+        if (jenis === "bangunan") {
+          const w = h * 1.45;
+          const d = h * 1.15;
+          const tinggiDinding = h * 0.68;
+          const tinggiAtap = h * 0.42;
+          return (
+            <group key={`o${i}`} position={[x, y, z]}>
+              <mesh position={[0, tinggiDinding / 2, 0]} castShadow receiveShadow>
+                <boxGeometry args={[w, tinggiDinding, d]} />
+                <meshStandardMaterial color={data ? token("--neutral-500") : DUNIA.dinding} roughness={0.9} />
+              </mesh>
+              <mesh position={[0, tinggiDinding + tinggiAtap / 2, 0]} rotation={[0, Math.PI / 4, 0]} castShadow>
+                <coneGeometry args={[Math.hypot(w, d) * 0.56, tinggiAtap, 4]} />
+                <meshStandardMaterial color={data ? token("--neutral-900") : DUNIA.atap} roughness={0.82} />
+              </mesh>
+            </group>
+          );
+        }
+
+        if (jenis === "batu") {
+          return (
+            <group key={`o${i}`} position={[x, y, z]}>
+              <mesh position={[0, h * 0.42, 0]} rotation={[0.2, 0.5, 0.1]} scale={[1.15, 0.78, 0.95]} castShadow receiveShadow>
+                <dodecahedronGeometry args={[h * 0.58, 0]} />
+                <meshStandardMaterial color={data ? token("--neutral-500") : DUNIA.batu} roughness={0.96} />
+              </mesh>
+              <mesh position={[h * 0.52, h * 0.24, h * 0.3]} rotation={[0.4, 1.1, 0.2]} scale={[0.9, 0.65, 0.85]} castShadow>
+                <dodecahedronGeometry args={[h * 0.36, 0]} />
+                <meshStandardMaterial color={data ? token("--neutral-500") : DUNIA.batu} roughness={0.96} />
+              </mesh>
+            </group>
+          );
+        }
+
+        if (jenis === "sumur") {
+          return (
+            <group key={`o${i}`} position={[x, y, z]}>
+              <mesh position={[0, h * 0.5, 0]} castShadow receiveShadow>
+                <cylinderGeometry args={[0.95, 1.02, h, 20]} />
+                <meshStandardMaterial color={data ? token("--neutral-500") : DUNIA.sumur} roughness={0.92} />
+              </mesh>
+              <mesh position={[0, h + 0.01, 0]} rotation-x={-Math.PI / 2}>
+                <circleGeometry args={[0.72, 20]} />
+                <meshStandardMaterial color={data ? token("--neutral-100") : DUNIA.air} roughness={0.08} metalness={0.2} />
+              </mesh>
+            </group>
+          );
+        }
+
         return (
-          <group key={i} position={[x, y, z]}>
+          <group key={`o${i}`} position={[x, y, z]}>
             <mesh position={[0, h * 0.3, 0]} castShadow>
               <cylinderGeometry args={[h * 0.04, h * 0.06, h * 0.6, 8]} />
               <meshStandardMaterial color={data ? token("--neutral-500") : DUNIA.batang} roughness={0.95} />

@@ -84,3 +84,34 @@ def test_alur_unggah_analisis_konfirmasi_foto() -> None:
     r_del = klien.delete(f"/temuan/{temuan_pertama['id']}")
     assert r_del.status_code == 200
     assert r_del.json()["dihapus"] is True
+
+
+def test_temuan_foto_masuk_ke_scene_spec_sesuai_jenis() -> None:
+    from app import store
+    from app.models.sim import Zona
+
+    klien = TestClient(app)
+    batas = [
+        [107.0000, -6.7600],
+        [107.0008, -6.7600],
+        [107.0008, -6.7607],
+        [107.0000, -6.7607],
+    ]
+    lahan_id = klien.post("/lahan", json={"nama": "Kebun 3D Foto", "batas": batas}).json()["id"]
+    lh = store.LAHAN[lahan_id]
+    lh.tutupan_awal = "rumput"
+    lh.zona = [
+        Zona(jenis="pohon", pusat=(5.0, 4.0), r=4.5),
+        Zona(jenis="bangunan", pusat=(-10.0, -5.0), r=5.0),
+        Zona(jenis="batu", pusat=(12.0, -3.0), r=2.0),
+        Zona(jenis="sumur", pusat=(-4.0, 8.0), r=2.5),
+        Zona(jenis="genangan", pusat=(0.0, 0.0), r=6.0),
+    ]
+    sk = klien.post(f"/lahan/{lahan_id}/skenario", json={"nama": "Awal"}).json()
+    spec = klien.get(f"/skenario/{sk['id']}/scene").json()
+
+    assert spec["tutupan_awal"] == "rumput"
+    jenis_objek = {o["jenis"] for o in spec["objek"]}
+    assert jenis_objek == {"pohon", "bangunan", "batu", "sumur"}
+    assert len(spec["zona"]) == 1
+    assert spec["zona"][0]["jenis"] == "genangan"

@@ -186,7 +186,7 @@ Scene 3D:
 
 - Tampilan Realistis: langit fisik (`Sky`), bayangan matahari, mulsa perak, tanaman per helai daun lewat InstancedMesh. Warna scene adalah gambar dunia nyata, bukan bagian palet UI.
 - Tampilan Data: bedengan netral, satu komoditas terpilih di legenda memakai `--green-500`, bedengan terpilih `--green-700`, bedengan bermasalah memakai pola arsir netral.
-- Scene berubah hanya karena slider minggu, tombol minggu sebelumnya dan berikutnya, kamera, pilihan, atau skenario. Tidak ada tombol putar otomatis. Render on-demand (`frameloop="demand"`), bukan loop terus-menerus.
+- Scene berubah hanya karena slider minggu, tombol minggu sebelumnya dan berikutnya, tombol Putar, kamera, pilihan, atau skenario. Tombol Putar hanya berjalan setelah ditekan user, maju satu minggu per langkah tanpa animasi di antaranya, dan berhenti sendiri di minggu terakhir atau saat slider dan tombol minggu disentuh. Render on-demand (`frameloop="demand"`), bukan loop terus-menerus.
 - Label melayang di scene tidak dipakai untuk detail. Detail bedengan tampil di panel detail.
 - Perangkat lemah (layar < 600 px atau `hardwareConcurrency` < 4) mulai di tampilan Data.
 

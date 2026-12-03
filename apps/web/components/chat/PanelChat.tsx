@@ -35,7 +35,7 @@ export function PanelChat({
   const [proses, setProses] = useState(false);
   const [streamTeks, setStreamTeks] = useState("");
   const [galat, setGalat] = useState<string | null>(null);
-  const bawah = useRef<HTMLDivElement>(null);
+  const riwayat = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     api.riwayatChat(lahanId).then(
@@ -45,7 +45,10 @@ export function PanelChat({
   }, [lahanId]);
 
   useEffect(() => {
-    bawah.current?.scrollIntoView({ block: "end" });
+    // Gulir kotak riwayat saja. scrollIntoView ikut menggulir seluruh halaman, sehingga di HP
+    // halaman melompat ke bagian chat setiap kali dibuka atau ada pesan baru.
+    const el = riwayat.current;
+    if (el) el.scrollTop = el.scrollHeight;
   }, [pesan, streamTeks]);
 
   const kirim = async (isi: string) => {
@@ -90,7 +93,7 @@ export function PanelChat({
           {galat}
         </p>
       )}
-      <div className={css.riwayat} aria-live="polite">
+      <div ref={riwayat} className={css.riwayat} aria-live="polite">
         {pesan.length === 0 && (
           <p className={css.asisten}>
             Tanyakan rencana tanam lahan ini, atau minta saya mengubah modal, komoditas, atau memasukkan
@@ -113,7 +116,6 @@ export function PanelChat({
             {streamTeks ? <MarkdownTeks isi={streamTeks} /> : "Menghitung..."}
           </div>
         )}
-        <div ref={bawah} />
       </div>
       <div className={css.saran} role="group" aria-label="Saran perintah">
         {saran.map((s) => (

@@ -28,6 +28,8 @@ interface Data {
   peringatan: string[];
 }
 
+const LANGKAH_PUTAR_MS = 900;
+
 function perangkatLemah(): boolean {
   if (typeof window === "undefined") return false;
   return window.innerWidth < 600 || (navigator.hardwareConcurrency ?? 8) < 4;
@@ -122,6 +124,7 @@ export function LayarUtama({ id }: { id: string }) {
   const [bukaRincian, setBukaRincian] = useState(false);
   const [chatTerbuka, setChatTerbuka] = useState(true);
   const [pdf, setPdf] = useState<"siap" | "proses">("siap");
+  const [putar, setPutar] = useState(false);
   const [galatPdf, setGalatPdf] = useState<string | null>(null);
   const pengambil = useRef<PengambilGambar | null>(null);
   const simpanPengambil = useCallback((f: PengambilGambar | null) => {
@@ -133,6 +136,35 @@ export function LayarUtama({ id }: { id: string }) {
   }, [id]);
 
   const indeks = useMemo(() => (data ? indeksPenanaman(data.spec) : null), [data]);
+  const horizon = data?.spec.horizon_minggu ?? 0;
+
+  // Putar: maju satu minggu per langkah, tanpa animasi di antara minggu. Berhenti sendiri di
+  // minggu terakhir; geser slider atau tombol minggu juga menghentikannya.
+  const mingguRef = useRef(minggu);
+  useEffect(() => {
+    mingguRef.current = minggu;
+  }, [minggu]);
+  useEffect(() => {
+    if (!putar) return;
+    const t = window.setInterval(() => {
+      if (mingguRef.current >= horizon) setPutar(false);
+      else setMinggu(mingguRef.current + 1);
+    }, LANGKAH_PUTAR_MS);
+    return () => window.clearInterval(t);
+  }, [putar, horizon]);
+
+  const gantiMinggu = (m: number) => {
+    setPutar(false);
+    setMinggu(m);
+  };
+  const tombolPutar = () => {
+    if (putar) {
+      setPutar(false);
+      return;
+    }
+    if (minggu >= horizon) setMinggu(0);
+    setPutar(true);
+  };
 
   const gantiSkenario = async (sid: string) => {
     if (!data?.lahanId || sid === data.skenarioId) return;
@@ -263,29 +295,32 @@ export function LayarUtama({ id }: { id: string }) {
               {galatPdf}
             </span>
           )}
-          <button
-            type="button"
-            className="tombol"
-            aria-pressed={bukaRincian}
-            onClick={() => setBukaRincian((v) => !v)}
-          >
-            {bukaRincian ? "Tutup Rincian" : "Rincian & Grafik"}
-          </button>
-          {data.lahanId && (
+          {/* Satu wadah kaca seperti chip kiri; tombol sama lebar dan sama tinggi. */}
+          <div className={css.hudAksi}>
             <button
               type="button"
-              className="tombol tombol-utama"
-              onClick={unduhPdf}
-              disabled={pdf === "proses"}
+              className="tombol"
+              aria-pressed={bukaRincian}
+              onClick={() => setBukaRincian((v) => !v)}
             >
-              {pdf === "proses" ? "Menyiapkan PDF..." : "Unduh PDF"}
+              {bukaRincian ? "Tutup Rincian" : "Rincian & Grafik"}
             </button>
-          )}
-          {!chatTerbuka && (
-            <button type="button" className="tombol" onClick={() => setChatTerbuka(true)}>
-              Buka Chat
-            </button>
-          )}
+            {data.lahanId && (
+              <button
+                type="button"
+                className="tombol tombol-utama"
+                onClick={unduhPdf}
+                disabled={pdf === "proses"}
+              >
+                {pdf === "proses" ? "Menyiapkan..." : "Unduh PDF"}
+              </button>
+            )}
+            {!chatTerbuka && (
+              <button type="button" className="tombol" onClick={() => setChatTerbuka(true)}>
+                Buka Chat
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Floating Detail Bedengan saat diklik di 3D */}
@@ -327,19 +362,28 @@ export function LayarUtama({ id }: { id: string }) {
           <StripRingkasan ringkasan={data.ringkasan} kelasRisiko={data.kelasRisiko} horizon={H} />
 
           <div className={css.timelineDock}>
-            <button
-              type="button"
-              className="tombol"
-              onClick={() => setMinggu((m) => Math.max(0, m - 1))}
-              disabled={minggu === 0}
-              aria-label="Minggu sebelumnya"
-            >
-              ‹
-            </button>
-            <div className={css.sliderWrap}>
-              <label htmlFor="minggu" className={css.sliderLabel}>
-                <strong>Minggu {minggu}</strong> / {H} · {tanggalMinggu(spec.tanggal_mulai, minggu)}
-              </label>
+            <label htmlFor="minggu" className={css.sliderLabel}>
+              <strong>Minggu {minggu}</strong> / {H} · {tanggalMinggu(spec.tanggal_mulai, minggu)}
+            </label>
+            <div className={css.kontrolMinggu}>
+              <button
+                type="button"
+                className={`tombol tombol-utama ${css.tombolPutar}`}
+                onClick={tombolPutar}
+                aria-pressed={putar}
+                aria-label={putar ? "Jeda simulasi" : "Putar simulasi minggu demi minggu"}
+              >
+                {putar ? "❚❚ Jeda" : "▶ Putar"}
+              </button>
+              <button
+                type="button"
+                className="tombol"
+                onClick={() => gantiMinggu(Math.max(0, minggu - 1))}
+                disabled={minggu === 0}
+                aria-label="Minggu sebelumnya"
+              >
+                ‹
+              </button>
               <input
                 id="minggu"
                 type="range"
@@ -347,18 +391,18 @@ export function LayarUtama({ id }: { id: string }) {
                 max={H}
                 step={1}
                 value={minggu}
-                onChange={(e) => setMinggu(Number(e.target.value))}
+                onChange={(e) => gantiMinggu(Number(e.target.value))}
               />
+              <button
+                type="button"
+                className="tombol"
+                onClick={() => gantiMinggu(Math.min(H, minggu + 1))}
+                disabled={minggu === H}
+                aria-label="Minggu berikutnya"
+              >
+                ›
+              </button>
             </div>
-            <button
-              type="button"
-              className="tombol"
-              onClick={() => setMinggu((m) => Math.min(H, m + 1))}
-              disabled={minggu === H}
-              aria-label="Minggu berikutnya"
-            >
-              ›
-            </button>
           </div>
         </div>
 

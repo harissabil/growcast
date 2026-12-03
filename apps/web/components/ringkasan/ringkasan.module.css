@@ -29,3 +29,21 @@
   font-variant-numeric: tabular-nums;
   color: var(--neutral-900);
 }
+
+/* HP: dua kolom rapi. Laba dan balik modal punya label panjang, jadi memakai satu baris penuh. */
+@media (width < 768px) {
+  .strip {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 16px;
+  }
+
+  .item:nth-child(3),
+  .item:nth-child(4) {
+    grid-column: 1 / -1;
+  }
+
+  .item:nth-child(2) {
+    text-align: right;
+  }
+}

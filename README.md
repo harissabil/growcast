@@ -13,20 +13,11 @@ Landowners trace a parcel boundary on satellite imagery (or enter WGS84 coordina
 
 ## Architecture
 
-```text
-+-----------------------------------+        HTTPS / SSE        +----------------------------------------+
-| apps/web (Next.js 16 / React 19)  | <-----------------------> | services/api (FastAPI / Python 3.12)   |
-| - Google Maps polygon & EXIF      |                           | - Simulation Engine (NumPy/SciPy/Shapely)|
-| - Three.js / R3F on-demand 3D     |                           | - Geospatial Enrichment (Open-Meteo,   |
-| - Streaming AI Copilot & Gantt    |                           |   ISRIC SoilGrids WCS, local cache)    |
-+-----------------------------------+                           | - Vertex AI (Gemini chat + Vision)     |
-                                                                | - fpdf2 Feasibility Report Generator   |
-                                                                +-------------------+--------------------+
-                                                                                    |
-                                                                      +-------------+-------------+
-                                                                      |                           |
-                                                             Neon Postgres (psycopg3)    Neon Object Storage (S3)
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/architecture-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/architecture.png">
+  <img alt="Growcast System Architecture" src="docs/architecture.png">
+</picture>
 
 ## Simulation Pipeline
 
